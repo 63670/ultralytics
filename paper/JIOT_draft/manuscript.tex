@@ -134,8 +134,10 @@ Figure~\ref{fig:hardware}(A) shows the installed system on the production line. 
 
 \section{Detection Algorithm}
 \label{sec:method}
-\subsection{Defect Appearance and Design Motivation}
-Figure~\ref{fig:typical-defects} shows two kinds of spatial variation relevant to the detector. Horizontal and vertical defects occupy narrow traces, but their visible lengths range from short segments to marks that span most of the image. The fabric texture and local contrast can make some portions of a trace harder to distinguish than others. A response at one location can therefore benefit from evidence farther along the same direction. Holes range from small punctures to openings that reach the edge of the visible fabric. At a hole boundary or a narrow trace, different positions within a single coarse feature cell can represent different parts of the defect and its surroundings. These observations motivate attention across distant positions at the backbone stages and recovery of within-cell variation during top-down upsampling.
+\subsection{Defect Morphology and Design Motivation}
+The first two rows of Fig.~\ref{fig:typical-defects} show narrow horizontal and vertical defects, ranging from short marks to traces that span much of the image. Along a long trace, spatially separated regions can be parts of the same defect. ISA enables their feature responses to interact within horizontal and vertical strips while retaining their spatial positions.
+
+The bottom row shows holes ranging from small punctures to openings at the fabric edge. A coarse feature cell at a hole boundary can cover both the opening and the surrounding fabric. Nearest-neighbor upsampling repeats one value at all four finer positions of that cell. CDU uses the aligned high-resolution lateral feature to recover differences among those positions while preserving the coarse cell's mean.
 
 \begin{figure*}[!t]
 \centering
