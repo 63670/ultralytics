@@ -145,15 +145,7 @@ Figure~\ref{fig:typical-defects} shows representative defects from circular knit
 \end{figure*}
 
 \subsection{Network Architecture}
-ISU-YOLO extends YOLOv8n~\cite{ultralytics2023} at the backbone and the top-down feature pyramid (Fig.~\ref{fig:isu-yolo}). ISA follows the C2f outputs at P3 and P4, which have strides of 8 and 16. The enhanced backbone features are denoted by $B_3$ and $B_4$. Feature $B_5$ is the output of the fast spatial pyramid pooling (SPPF) block at stride 32. We omit the batch dimension in the notation below.
-
-CDU replaces the two nearest-neighbor upsamplers in the top-down path \cite{lin2017fpn,liu2018panet}. Let $T_4$ and $T_3$ be the fused top-down features and $\mathcal{F}_k$ the neck C2f block at level $k$. With brackets denoting channel concatenation, the fusion proceeds as
-\begin{align}
-T_4 &= \mathcal{F}_4\!\left([\operatorname{CDU}_4(B_5,B_4),B_4]\right),\notag\\
-T_3 &= \mathcal{F}_3\!\left([\operatorname{CDU}_3(T_4,B_3),B_3]\right).
-\label{eq:top-down-fusion}
-\end{align}
-\noindent In each stage, the lateral feature is used inside CDU to guide reconstruction and then enters the C2f fusion. The second CDU takes the fused P4 feature $T_4$ and the finer backbone feature $B_3$. The bottom-up path propagates $T_3$ to the coarser scales by fusing the downsampled features with $T_4$ and $B_5$ in order. The detection head uses the resulting P3, P4, and P5 features.
+Figure~\ref{fig:isu-yolo} shows the two additions to YOLOv8n~\cite{ultralytics2023}. In the backbone, ISA follows the C2f blocks at P3 and P4 and connects spatially separated responses along elongated defects. In the top-down feature pyramid~\cite{lin2017fpn,liu2018panet}, CDU replaces nearest-neighbor upsampling at the P5-to-P4 and P4-to-P3 stages. At each stage, CDU uses the corresponding higher-resolution backbone feature to recover local spatial detail before fusion.
 
 \begin{figure*}[!tbp]
 \centering
@@ -166,7 +158,7 @@ T_3 &= \mathcal{F}_3\!\left([\operatorname{CDU}_3(T_4,B_3),B_3]\right).
 ISA associates spatially separated evidence along elongated defects. Grouped attention provides a way to exchange information across a feature map with a limited number of key positions per query \cite{tu2022maxvit,fan2026randomgrouping}. In ISA, each group contains interleaved positions from a narrow strip, and its output retains a separate feature at each sampled position.
 
 \subsubsection{Projection and Local Mixing}
-Let $F\in\mathbb{R}^{C\times H\times W}$ be the feature after C2f aggregation. A bias-free $1\times1$ convolution $W_{\mathrm{qkv}}$ projects $F$ to $6d$ channels, where $d$ is the query, key, and value dimension in each branch. A bias-free $3\times3$ depthwise convolution adds local context to give
+With the batch dimension omitted, let $F\in\mathbb{R}^{C\times H\times W}$ be the feature after C2f aggregation. A bias-free $1\times1$ convolution $W_{\mathrm{qkv}}$ projects $F$ to $6d$ channels, where $d$ is the query, key, and value dimension in each branch. A bias-free $3\times3$ depthwise convolution adds local context to give
 \begin{align}
 Z &= W_{\mathrm{qkv}}F,\notag\\
 Z' &= Z+\operatorname{DWConv}_{3\times3}(Z).
@@ -202,7 +194,7 @@ F_{\mathrm{out}}=F+W_o[A_{\mathrm{h}},A_{\mathrm{v}}].
 Nearest-neighbor upsampling replicates one coarse value across four finer positions. Local variation within these four positions matters when a thin trace or a hole boundary passes through the cell. Following the use of fine-scale evidence in cross-scale feature fusion \cite{chen2024freqfusion}, CDU adds a detail term derived from the lateral feature. We construct the term so that its mean vanishes within each upsampled cell.
 
 \subsubsection{Within-Cell Detail Extraction}
-Let $X\in\mathbb{R}^{C_x\times H\times W}$ be the coarse feature and $L\in\mathbb{R}^{C_l\times2H\times2W}$ the aligned lateral feature. Denote nearest-neighbor upsampling by a factor of two as $U_2$ and average pooling over nonoverlapping $2\times2$ cells as $D_2$. The base is $N=U_2(X)$. A bias-free $1\times1$ projection $W_l$ maps $L$ to $g=4$ detail channels. Subtracting the mean $M$ from the four positions of each cell gives the detail map $D$ as
+With the batch dimension omitted, let $X\in\mathbb{R}^{C_x\times H\times W}$ be the coarse feature and $L\in\mathbb{R}^{C_l\times2H\times2W}$ the aligned lateral feature. Denote nearest-neighbor upsampling by a factor of two as $U_2$ and average pooling over nonoverlapping $2\times2$ cells as $D_2$. The base is $N=U_2(X)$. A bias-free $1\times1$ projection $W_l$ maps $L$ to $g=4$ detail channels. Subtracting the mean $M$ from the four positions of each cell gives the detail map $D$ as
 \begin{align}
 Z &= W_l L,\qquad M=D_2(Z),\notag\\
 D &= Z-U_2(M).
