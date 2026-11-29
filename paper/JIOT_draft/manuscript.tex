@@ -69,7 +69,7 @@ However, applying standard instance detectors to circular-knitted fabrics presen
 
 \section{On-Machine Vision Inspection System}
 \label{sec:system}
-The prototype observes the fabric during knitting. Fig.~\ref{fig:interactions} shows the image, control, and reporting paths, and Fig.~\ref{fig:hardware} shows their installation on the production machine.
+To bridge the gap between offline quality control and continuous production, we developed an on-machine vision inspection prototype integrated directly into the circular knitting process. The system architecture, encompassing the physical integration, edge computing pipeline, and communication topology, is illustrated in Fig.~\ref{fig:interactions}, with its actual deployment on the production machine shown in Fig.~\ref{fig:hardware}.
 
 \begin{figure*}[!t]
 \centering
@@ -78,34 +78,37 @@ The prototype observes the fabric during knitting. Fig.~\ref{fig:interactions} s
 \label{fig:interactions}
 \end{figure*}
 
-\subsection{Machine Integration and Image Acquisition}
-A Hikrobot industrial camera is fixed to a support inside the circular knitting machine. The camera faces the fabric and the LED directs light onto the same area, making the stitches and surface defects visible in the acquired images. A proximity sensor near the rotating assembly provides machine-motion input to the STM32 controller. When motion is detected, the controller enables illumination and the system starts inspection. Image acquisition proceeds through the camera stream while inspection is enabled.
+\subsection{Machine Integration and Hardware Synchronization}
+A primary challenge in on-machine inspection is the continuous, high-speed movement of the fabric, which severely degrades image quality if not properly addressed. To capture high-fidelity textures of the moving knitted loops, we employed a high-resolution industrial camera (Hikrobot, powered by Hikvision Corporation). Crucially, this camera features a global shutter mechanism, which is imperative for freezing the rapid motion of the fabric and eliminating the geometric distortion (i.e., ``jelly effect'') typically caused by rolling shutters in high-speed dynamic scenarios. Furthermore, the Hikrobot series is widely validated in industrial quality inspection, ensuring robust performance in harsh manufacturing environments.
 
-\subsection{Edge Processing and Defect Reporting}
-The camera sends inspection images over RJ45 Ethernet to the RK3588 edge unit, which processes the images and runs the detector. The RK3588 exchanges status and control signals with the STM32 over UART. A detected defect can be reported over 4G with its image and event record for review. The STM32 also provides a local stop output to the machine controller.
+The camera is rigidly mounted on a customized support within the machine's frame, coupled with a targeted LED illumination system to ensure high-contrast imaging. To achieve fully automated inspection without manual intervention, a proximity sensor is deployed to monitor the kinematic state of the rotating assembly. Once the sensor detects that the circular knitting machine has started rotating, it sends a status signal to the STM32 microcontroller. The controller then automatically enables the illumination and initiates the continuous image acquisition stream. This machine-state-aware mechanism ensures that the inspection system operates autonomously in tandem with the production cycle, forming a reliable foundation for subsequent edge-based analysis.
 
-\subsection{Prototype Installation and Inspection Workflow}
-Fig.~\ref{fig:hardware} shows the camera support inside the machine, the proximity sensor at the rotating assembly, and the enclosed processing and control boards. With the machine running, the sensor enables inspection, the camera acquires illuminated images, and the edge device detects and records defect events for operator review.
+\subsection{Heterogeneous Edge Computing and Physical Deployment}
+To balance the stringent real-time control requirements with the high computational demands of deep learning, the system employs a heterogeneous architecture that decouples low-level hardware management from high-level visual inference.
+
+The STM32 microcontroller serves as the real-time I/O and power management hub. It is responsible for the stable distribution of power to the peripheral devices and handles deterministic input/output operations. Specifically, it continuously monitors the status signals from the proximity sensor and manages the local safety interlock by providing a hardware stop output to the machine controller, ensuring immediate intervention upon critical events.
+
+Conversely, the RK3588 system-on-chip (SoC) is dedicated to the computationally intensive edge vision tasks. Leveraging its built-in Neural Processing Unit (NPU), the RK3588 executes the lightweight defect detection model locally, thereby eliminating the latency associated with cloud-based inference. Furthermore, it manages all network communication protocols. The two processing units maintain continuous state synchronization and command exchange via a UART interface. Upon detecting a defect, the RK3588 asynchronously uploads the defect snapshot and event metadata via a 4G module to a central server for remote quality tracking, while simultaneously instructing the STM32 to execute localized control actions if necessary.
+
+Fig.~\ref{fig:hardware} illustrates the physical integration of the proposed system on the production machine. The camera and illumination units are rigidly mounted on a customized support inside the circular knitting machine, while the proximity sensor is precisely aligned with the rotating assembly. The STM32 and RK3588 boards are enclosed in a compact, vibration-dampened chassis, ensuring robust operation within the harsh industrial environment.
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.84\textwidth]{fig2.png}
-\caption{On-machine image acquisition. (A) Production-line installation. (B) Camera. (C) Camera mount. (D) Proximity sensor. (E) Processing and control boards. (F) Power supply.}
+\includegraphics[width=0.80\textwidth]{fig2.png}
+\caption{On-machine vision inspection prototype on the production machine. (A) Production-line installation. (B) Camera. (C) Camera mount. (D) Proximity sensor. (E) Processing and control boards. (F) Power supply.}
 \label{fig:hardware}
-\end{figure*}
-
-Fig.~\ref{fig:typical-defects} shows examples from the installed system. The horizontal traces vary in visibility along their length, the vertical traces can extend over much of the image, and the holes range from interior punctures to openings only partly visible at the edge. These observations guide the detector design in Section~\ref{sec:method}.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.98\textwidth]{typical.png}
-\caption{Defects in circular-knitted fabric. From top to bottom, the rows show horizontal defects (\emph{row}), vertical defects (\emph{col}), and holes.}
-\label{fig:typical-defects}
 \end{figure*}
 
 \section{ISU-YOLO Defect Detector}
 \label{sec:method}
-The on-machine images reveal two localization challenges. Evidence along an elongated defect can be separated by low-contrast segments, and the extent of a thin trace or a hole boundary depends on local spatial variation.
+The on-machine images reveal two localization challenges. Evidence along an elongated defect can be separated by low-contrast segments, and the extent of a thin trace or a hole boundary depends on local spatial variation. Fig.~\ref{fig:typical-defects} shows examples from the installed system. The horizontal traces vary in visibility along their length, the vertical traces can extend over much of the image, and the holes range from interior punctures to openings only partly visible at the edge. These observations guide the detector design in this section.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.90\textwidth]{typical.png}
+\caption{Defects in circular-knitted fabric. From top to bottom, the rows show horizontal defects (\emph{row}), vertical defects (\emph{col}), and holes.}
+\label{fig:typical-defects}
+\end{figure*}
 
 \subsection{Defect Morphology and Network Architecture}
 Across the 468 annotated boxes, the median long-to-short side ratios are 5.65 for horizontal defects, 8.82 for vertical defects, and 1.42 for holes. In the $640\times640$ dataset images, the corresponding median short sides are 30.5, 30.6, and 27.8 pixels. Counting boxes within one pixel of the image boundary gives 34 of 258 horizontal defects, 33 of 100 vertical defects, and 14 of 110 holes. These figures characterize the size and visible extent of the structures that the detector must localize.
