@@ -4,6 +4,6 @@
 - 模板来源为 `../templates/`，使用标准 `IEEEtran` 类和参考文献样式；不要修改模板原件、TIE 投稿归档或旧 DMFR 草稿。
 - 当前检测器 ISU-YOLO 使用 `yolov8n-fabric-ribbon-cell-detail.yaml`。ISA（`C2fRibbonAttention`）位于骨干 P3/P4，CDU（`CellDetailUpsample`）位于自顶向下 P5→P4 和 P4→P3 两处。
 - 当前结果对应 seed 6。测试集 81 图、91 个实例，mAP50 为 96.8%，mAP50–95 为 66.8%，RTX 3090 前向吞吐量为 454 FPS。模型的板端性能和配对消融待验证。历史结果见 `README.md`。
-- 正文以现场织物疵点检测为主线。Fig. 1–6 依次为 `figures/typical.png`、`figures/fig3.png`、`figures/isu-yolo-grouping-and-cell.pdf`、`figures/fig1.png`、`figures/fig2.png` 和 `figures/compare.png`。原型流程在实验的采集小节说明，采用 RK3588、STM32 和 RJ45 以太网相机链路。原检测对比图的行号及划分见 `README.md`。
+- 正文以机上视觉巡检原型和 ISU-YOLO 为主线。独立系统章位于检测器章之前，交代 RK3588、STM32、RJ45 链路及巡检流程。Fig. 1–6 依次使用 `figures/fig1.png`、`figures/fig2.png`、`figures/typical.png`、`figures/fig3.png`、`figures/isu-yolo-grouping-and-cell.pdf` 和 `figures/compare.png`。原检测对比图的行号及划分见 `README.md`。
 - `build.ps1` 编译后更新同目录的 `manuscript.pdf`；VS Code 本目录设置也将 PDF 输出到主文件同目录。
 - 每次修改后创建对应 Git commit，遵循仓库根目录要求。
