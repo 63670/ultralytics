@@ -286,25 +286,28 @@ ISU-YOLO reaches 66.8\% mAP50--95 with 3.02~M parameters and 8.2 GFLOPs at 454 F
 \label{sec:ablation}
 Table~\ref{tab:ablation} compares the baseline, the two single-module detectors, and the full model on the same image-level test split under the same evaluation rule. Adding ISA alone raises mAP50 from 90.5\% to 93.0\% and mAP50--95 from 58.4\% to 64.1\%, while adding CDU alone raises them to 94.0\% and 62.5\%. The full detector reaches 96.8\% and 66.8\%. Relative to YOLOv8n, the single-module gains are 2.5 and 5.7 points for ISA and 3.5 and 4.1 points for CDU, and the combined gain is 6.3 and 8.4 points. Each module therefore improves both overall metrics on its own, and the full detector has the best overall scores in the table.
 
-\begin{table}[!htbp]
-\caption{Ablation on the image-level test split. P, R, and AP are in percent.}
+\begin{table*}[!t]
+\caption{Component ablation results on the image-level test split. Bold and underlined entries denote the best and second-best accuracy values.}
 \label{tab:ablation}
 \centering
-\footnotesize
-\begin{tabular}{lrrrr}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.06}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrcccccccc@{}}
 \toprule
-Metric & YOLOv8n & +ISA & +CDU & ISU-YOLO \\
+ & & & \multicolumn{2}{c}{Overall} & \multicolumn{2}{c}{Horizontal} & \multicolumn{2}{c}{Vertical} & \multicolumn{2}{c}{Hole} \\
+\cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9} \cmidrule(lr){10-11}
+Model & Params (M) & FLOPs (G) & mAP50 & mAP50--95 & AP50 & AP50--95 & AP50 & AP50--95 & AP50 & AP50--95 \\
 \midrule
-P & 89.4 & 95.8 & 94.1 & 91.0 \\
-R & 81.1 & 91.0 & 91.2 & 97.7 \\
-mAP50 & 90.5 & 93.0 & 94.0 & 96.8 \\
-mAP50--95 & 58.4 & 64.1 & 62.5 & 66.8 \\
-AP50--95, horizontal & 62.7 & 64.6 & 62.6 & 64.8 \\
-AP50--95, vertical & 52.7 & 72.3 & 63.3 & 71.4 \\
-AP50--95, hole & 59.7 & 55.2 & 61.5 & 64.3 \\
+YOLOv8n & 3.01 & 8.1 & 90.5 & 58.4 & 98.2 & 62.7 & 82.8 & 52.7 & 90.4 & 59.7 \\
++ ISA & 3.02 & 8.2 & 93.0 & 64.1 & \underline{98.4} & \underline{64.6} & \underline{98.4} & \textbf{72.3} & 82.2 & 55.2 \\
++ CDU & 3.01 & 8.1 & \underline{94.0} & 62.5 & 97.2 & 62.6 & 93.3 & 63.3 & \textbf{91.6} & \underline{61.5} \\
+ISU-YOLO & 3.02 & 8.2 & \textbf{96.8} & \textbf{66.8} & \textbf{99.4} & \textbf{64.8} & \textbf{99.5} & \underline{71.4} & \textbf{91.6} & \textbf{64.3} \\
 \bottomrule
-\end{tabular}
-\end{table}
+\end{tabular*}
+\par\smallskip
+\renewcommand{\arraystretch}{1.0}
+\end{table*}
 
 The class-level entries in Table~\ref{tab:ablation} show where the gains arise. Relative to YOLOv8n, ISA alone raises AP50--95 for vertical defects from 52.7\% to 72.3\%, the largest class-level change in the table, and raises horizontal defects from 62.7\% to 64.6\%, but lowers AP50--95 for holes from 59.7\% to 55.2\%. CDU alone raises vertical defects to 63.3\% and holes to 61.5\%, with horizontal defects nearly unchanged at 62.6\%. The full detector reaches 64.8\%, 71.4\%, and 64.3\% for horizontal, vertical, and hole defects, so the hole improvement over the baseline appears only when CDU is present. These effects match the design intent: strip attention links evidence separated along elongated traces, whereas mean-preserving upsampling retains the boundary detail around small holes.
 
