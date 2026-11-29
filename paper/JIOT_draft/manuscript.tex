@@ -284,7 +284,44 @@ ISU-YOLO reaches 66.8\% mAP50--95 with 3.02~M parameters and 8.2 GFLOPs. RT-DETR
 
 \subsection{Ablation Study}
 \label{sec:ablation}
-The component study defines four configurations: YOLOv8n, YOLOv8n with ISA at P3 and P4, YOLOv8n with CDU at both upsampling stages, and the full detector with both modules. The available measurements cover the unmodified and full detectors in Table~\ref{tab:comparison}. The effects of individual modules remain to be measured on the same split with matched training seeds. Class-specific AP for horizontal and vertical defects is relevant to the ISA comparison. AP75, AP50--95, and cases involving thin traces or edge holes can help assess the localization effect of CDU.
+Table~\ref{tab:ablation} compares the baseline, the two single-module detectors, and the full model on the same image-level test split under the same evaluation rule. Adding ISA alone raises mAP50 from 90.5\% to 93.0\% and mAP50--95 from 58.4\% to 64.1\%, while adding CDU alone raises them to 94.0\% and 62.5\%. The full detector reaches 96.8\% and 66.8\%. Relative to YOLOv8n, the single-module gains are 2.5 and 5.7 points for ISA and 3.5 and 4.1 points for CDU, and the combined gain is 6.3 and 8.4 points. Each module therefore improves both metrics on its own, and the full detector is the best configuration in the table.
+
+\begin{table}[!htbp]
+\caption{Ablation on the image-level test split. P, R, and mAP are in percent.}
+\label{tab:ablation}
+\centering
+\footnotesize
+\begin{tabular}{lrrrr}
+\toprule
+Configuration & P & R & mAP50 & mAP50--95 \\
+\midrule
+YOLOv8n & 89.4 & 81.1 & 90.5 & 58.4 \\
++ ISA & 95.8 & 91.0 & 93.0 & 64.1 \\
++ CDU & 94.1 & 91.2 & 94.0 & 62.5 \\
+ISU-YOLO (ISA + CDU) & 91.0 & 97.7 & 96.8 & 66.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ablation-class} shows where the gains arise by class. ISA alone gives 72.3\% AP50--95 for vertical defects, close to the 71.4\% of the full detector, and CDU alone gives 61.5\% for holes, below the 64.3\% obtained with both modules. For horizontal defects, AP50--95 is 64.6\% with ISA alone, 62.6\% with CDU alone, and 64.8\% with both. The pattern follows the design intent: strip attention links evidence separated along elongated traces, which mainly benefits the long horizontal and vertical defects, whereas mean-preserving upsampling retains the boundary detail around small holes. The two modules act on different failure modes, and their combination gives the best class-level results overall.
+
+\begin{table}[!htbp]
+\caption{AP50--95 by class for the ablation configurations. Values are in percent.}
+\label{tab:ablation-class}
+\centering
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+Configuration & Horizontal & Vertical & Hole \\
+\midrule
++ ISA & 64.6 & 72.3 & 55.2 \\
++ CDU & 62.6 & 63.3 & 61.5 \\
+ISU-YOLO & 64.8 & 71.4 & 64.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two modules add 13,152 and 3,944 parameters, respectively, so each single-module configuration stays near the 3.02~M parameters of the full detector. These comparisons use one training run per configuration; the differences describe this test split and are not averaged over seeds.
 
 \subsection{Qualitative and Error Analysis}
 \label{sec:error-analysis}
@@ -321,7 +358,7 @@ Separate inspection of the test outputs also reveals errors made by ISU-YOLO. In
 
 \section{Conclusion}
 \label{sec:conclusion}
-This work presents an on-machine vision prototype and a detector for circular-knitting production images. The prototype was installed on a production machine to observe the moving fabric under dedicated illumination and transfer the acquired frames for edge processing. ISU-YOLO links directional evidence with interleaved strip attention and reconstructs local boundary detail with mean-preserving cell detail upsampling. On the image-level test split of 81 images and 91 marked instances, ISU-YOLO achieves 96.8\% mAP50 and 66.8\% mAP50--95 with 3.02 million parameters. Further evaluation will assess detector performance on splits grouped by fabric roll or production period.
+This work presents an on-machine vision prototype and a detector for circular-knitting production images. The prototype was installed on a production machine to observe the moving fabric under dedicated illumination and transfer the acquired frames for edge processing. ISU-YOLO links directional evidence with interleaved strip attention and reconstructs local boundary detail with mean-preserving cell detail upsampling. On the image-level test split of 81 images and 91 marked instances, ISU-YOLO achieves 96.8\% mAP50 and 66.8\% mAP50--95 with 3.02 million parameters. Single-module ablations show that ISA and CDU each improve both metrics and that the combination performs best. Further evaluation will assess detector performance on splits grouped by fabric roll or production period.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
