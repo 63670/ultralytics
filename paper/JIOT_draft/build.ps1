@@ -16,12 +16,21 @@ try {
     # Prefer this build's auxiliary files over root-level files from an editor.
     $env:TEXINPUTS = "./build/;.;" + $savedTexInputs
     New-Item -ItemType Directory -Force -Path build | Out-Null
-    & $pdfLaTeX -interaction=nonstopmode -halt-on-error -no-shell-escape -output-directory=build manuscript.tex
+    $compileArgs = @(
+        "-synctex=1",
+        "-recorder",
+        "-interaction=nonstopmode",
+        "-halt-on-error",
+        "-file-line-error",
+        "-no-shell-escape",
+        "-output-directory=build"
+    )
+    & $pdfLaTeX @compileArgs manuscript.tex
     if ($LASTEXITCODE -ne 0) { throw "First LaTeX pass failed." }
     & $bibTeX build/manuscript
     if ($LASTEXITCODE -ne 0) { throw "BibTeX failed." }
     foreach ($pass in 1..2) {
-        & $pdfLaTeX -interaction=nonstopmode -halt-on-error -no-shell-escape -output-directory=build manuscript.tex
+        & $pdfLaTeX @compileArgs manuscript.tex
         if ($LASTEXITCODE -ne 0) { throw "LaTeX pass $pass failed." }
     }
     # Replace the output file instead of overwriting its contents: PDF previews

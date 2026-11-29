@@ -51,6 +51,6 @@ Fig. 6 沿用用户的 `compare.png`。按数据集文件匹配，图中的 9 �
 & ./paper/JIOT_draft/build.ps1 -TeXBin 'C:/Users/tankz/application/MiKTex/miktex/bin/x64'
 ```
 
-脚本在 `build/` 中完成多轮编译，并将最新 PDF 复制到草稿目录。以本目录打开 VS Code 时，随附设置让 LaTeX Workshop 将 PDF 输出到 `.tex` 同目录。
+以本目录打开 VS Code 时，LaTeX Workshop 使用 `Build and publish PDF` 配方调用同一脚本，预览 `build/manuscript.pdf`。脚本在 `build/` 中完成多轮编译，再更新草稿目录中的发布版 `manuscript.pdf`。发布版被占用时，新预览仍可在 `build/` 中查看。编译日志位于 `build/manuscript.log`。
 
 TIE 投稿原件和旧 DMFR 草稿保持独立；后续 JIOT 修改以本目录为准。
