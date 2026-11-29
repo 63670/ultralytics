@@ -1,4 +1,4 @@
-"""Prevent costly YAML training runs with accidentally unspecified initial weights."""
+"""Check dataset selection and initialization before launching experiment runs."""
 
 import os
 import shutil
@@ -37,19 +37,23 @@ class ExperimentPretrainedTests(unittest.TestCase):
         if not cls.bash:
             raise unittest.SkipTest("Bash is required")
 
-    def invoke(self, model, *args):
+    def invoke(self, model, *args, options=("--seed", "0")):
         with tempfile.TemporaryDirectory(prefix="yolo-pretrained-") as directory:
             root = Path(directory)
+            (root / "external set.yml").write_text(
+                "train: images/train\nval: images/val\ntest: images/test\nnames: [defect]\n", encoding="utf-8"
+            )
             executable = root / "yolo"
             executable.write_bytes(MOCK.encode())
             executable.chmod(0o755)
             log = root / "calls.txt"
             env = {**os.environ, "MOCK_LOG": shell_path(log), "MOCK_BIN": shell_path(root),
-                   "RUNS_DIR": shell_path(root / "runs")}
+                   "RUNS_DIR": shell_path(root / "runs"), "DATA_YAML": "/datasets/default.yaml"}
             result = subprocess.run(
                 [self.bash, "--noprofile", "--norc", "-c",
                  'export PATH="$MOCK_BIN:/usr/bin:$PATH"; exec "$BASH" "$@"',
-                 "runner", shell_path(SCRIPT), "--seed", "0", model, "experiment", *args],
+                 "runner", shell_path(SCRIPT), *options, model, "experiment", *args],
+                cwd=root,
                 env=env, capture_output=True, text=True, encoding="utf-8", timeout=30,
             )
             return result, log.read_text(encoding="utf-8") if log.exists() else ""
@@ -78,6 +82,27 @@ class ExperimentPretrainedTests(unittest.TestCase):
         result, calls = self.invoke("yolov8n.pt")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len(calls.splitlines()), 2)
+
+    def test_relative_dataset_used_for_all_training_and_test_runs(self):
+        result, calls = self.invoke("yolov8n.pt", options=("--data", "external set.yml", "--seeds", "0,1,2"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        lines = calls.splitlines()
+        self.assertEqual(len(lines), 6)
+        datasets = [line.split(" data=", 1)[1].split(" imgsz=", 1)[0].removesuffix(" split=test") for line in lines]
+        self.assertEqual(len(set(datasets)), 1)
+        self.assertRegex(datasets[0], r"^/.+/external set\.yml$")
+
+    def test_missing_explicit_dataset_does_not_launch_training(self):
+        result, calls = self.invoke("yolov8n.pt", options=("--data", "missing.yaml"))
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("Cannot read dataset YAML", result.stderr)
+        self.assertEqual(calls, "")
+
+    def test_conflicting_dataset_arguments_do_not_launch_training(self):
+        result, calls = self.invoke("yolov8n.pt", "data=coco8.yaml", options=("--data", "external set.yml"))
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("Do not combine --data with data=", result.stderr)
+        self.assertEqual(calls, "")
 
 
 if __name__ == "__main__":

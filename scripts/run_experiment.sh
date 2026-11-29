@@ -5,10 +5,12 @@
 set -Eeuo pipefail
 
 usage() {
-  echo "Usage: $0 [--device DEVICE] [--seeds 0,1,2 | --seed 0] MODEL RUN_NAME [yolo key=value ...]"
+  echo "Usage: $0 [--device DEVICE] [--data DATASET.yaml] [--seeds 0,1,2 | --seed 0] MODEL RUN_NAME [yolo key=value ...]"
   echo "Without --seed/--seeds: runs/detect/RUN_NAME (legacy layout)."
   echo "With --seed/--seeds:    runs/detect/RUN_NAME/SEED (sequential independent runs)."
   echo "RUNS_DIR and DATA_YAML override the output root and dataset, respectively."
+  echo "--data selects a local dataset YAML for training and test evaluation, overriding DATA_YAML."
+  echo "Relative --data paths are resolved from the invocation directory. Do not combine --data with data=."
   echo "YAML models require pretrained=WEIGHTS.pt or pretrained=False; pretrained=True does not select weights."
   echo "Existing run directories are never overwritten; the first failure stops the sequence."
   echo "After successful testing, only weights/best.pt is retained; last.pt is deleted."
@@ -20,12 +22,19 @@ fail() {
 }
 
 device=0
+data_arg=""
 seeds_arg=""
 while (( $# )); do
   case "$1" in
     --device)
       (( $# >= 2 )) && [[ -n "$2" && "$2" != --* ]] || fail "Missing value for --device"
       device="$2"
+      shift 2
+      ;;
+    --data)
+      (( $# >= 2 )) && [[ -n "$2" && "$2" != --* ]] || fail "Missing value for --data"
+      [[ -z "${data_arg}" ]] || fail "Specify --data only once"
+      data_arg="$2"
       shift 2
       ;;
     --seeds|--seed)
@@ -91,7 +100,11 @@ for argument in "${train_args[@]}"; do
     pretrained=*)
       pretrained_arg="${argument#pretrained=}"
       ;;
-    data=*|imgsz=*|batch=*|device=*|workers=*|max_det=*|conf=*|iou=*|half=*)
+    data=*)
+      [[ -z "${data_arg}" ]] || fail "Do not combine --data with data="
+      eval_args+=("${argument}")
+      ;;
+    imgsz=*|batch=*|device=*|workers=*|max_det=*|conf=*|iou=*|half=*)
       # Keep test settings consistent with any explicit shared training settings.
       eval_args+=("${argument}")
       ;;
@@ -111,6 +124,18 @@ esac
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 runs_dir="${RUNS_DIR:-${repo_dir}/runs/detect}"
 data_yaml="${DATA_YAML:-/home/tkz/datasets/pingwen_yolo/data.yaml}"
+if [[ -n "${data_arg}" ]]; then
+  case "${data_arg,,}" in
+    *.yaml|*.yml) ;;
+    *) fail "--data expects a .yaml or .yml file: ${data_arg}" ;;
+  esac
+  [[ -f "${data_arg}" && -r "${data_arg}" ]] || fail "Cannot read dataset YAML: ${data_arg}"
+  # The runner changes to the repository root before invoking YOLO.
+  case "${data_arg}" in
+    /*|[A-Za-z]:[\\/]*) data_yaml="${data_arg}" ;;
+    *) data_yaml="${PWD}/${data_arg}" ;;
+  esac
+fi
 
 common_args=(
   "data=${data_yaml}"
