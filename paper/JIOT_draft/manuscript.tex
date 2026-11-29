@@ -231,27 +231,27 @@ Total & 403 & 468 & 258 & 100 & 110 \\
 \subsection{Experimental Protocol}
 \label{sec:implementation}
 \begin{table*}[!t]
-\caption{Test-set detector comparison. Bold and underlined entries denote the best and second-best values.}
+\caption{Test-set detector comparison. Bold and underlined entries denote the best and second-best values of parameters, FLOPs, and accuracy; FPS is the forward throughput of the detector.}
 \label{tab:comparison}
 \centering
 \small
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.06}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
 \toprule
-Model & Params (M) & FLOPs (G) & P (\%) & R (\%) & mAP50 (\%) & mAP50--95 (\%) \\
+Model & Params (M) & FLOPs (G) & P (\%) & R (\%) & mAP50 (\%) & mAP50--95 (\%) & FPS \\
 \midrule
-YOLOv9t~\cite{wang2025yolov9} & \textbf{2.12} & 8.5 & 82.4 & 90.8 & 90.1 & 53.3 \\
-YOLOv10n~\cite{wang2024yolov10} & 2.78 & 8.8 & 88.6 & 74.2 & 88.2 & 58.5 \\
-YOLO11n~\cite{ultralytics2023} & 2.62 & \underline{6.7} & 91.1 & 89.5 & 93.3 & 60.8 \\
-YOLO12n~\cite{tian2025yolov12} & 2.60 & 7.6 & 93.0 & 78.5 & 89.0 & 56.8 \\
-YOLO26n~\cite{ultralytics2023} & \underline{2.57} & \textbf{6.2} & 90.3 & 86.2 & 90.5 & 58.2 \\
-RT-DETR-R18~\cite{zhao2024rtdetr} & 20.09 & 60.7 & \textbf{97.7} & 94.5 & 95.2 & \textbf{67.7} \\
-DETR-R50~\cite{carion2020detr} & 41.28 & 77.3 & \textbf{97.7} & 94.5 & \underline{96.4} & 53.6 \\
-Deformable DETR-R50~\cite{zhu2021deformable} & 39.8 & 158.7 & 93.7 & \textbf{97.8} & \textbf{96.8} & 64.3 \\
-Faster R-CNN (R50)~\cite{ren2015faster} & 41.1 & 181.5 & \underline{95.7} & \textbf{97.8} & 96.1 & 64.7 \\
-YOLOv8n~\cite{ultralytics2023} & 3.01 & 8.1 & 89.4 & 81.1 & 90.5 & 58.4 \\
-ISU-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \underline{66.8} \\
+YOLOv9t~\cite{wang2025yolov9} & \textbf{2.12} & 8.5 & 82.4 & 90.8 & 90.1 & 53.3 & 291 \\
+YOLOv10n~\cite{wang2024yolov10} & 2.78 & 8.8 & 88.6 & 74.2 & 88.2 & 58.5 & 524 \\
+YOLO11n~\cite{ultralytics2023} & 2.62 & \underline{6.7} & 91.1 & 89.5 & 93.3 & 60.8 & 463 \\
+YOLO12n~\cite{tian2025yolov12} & 2.60 & 7.6 & 93.0 & 78.5 & 89.0 & 56.8 & 326 \\
+YOLO26n~\cite{ultralytics2023} & \underline{2.57} & \textbf{6.2} & 90.3 & 86.2 & 90.5 & 58.2 & 425 \\
+RT-DETR-R18~\cite{zhao2024rtdetr} & 20.09 & 60.7 & \textbf{97.7} & 94.5 & 95.2 & \textbf{67.7} & 146 \\
+DETR-R50~\cite{carion2020detr} & 41.28 & 77.3 & \textbf{97.7} & 94.5 & \underline{96.4} & 53.6 & 101 \\
+Deformable DETR-R50~\cite{zhu2021deformable} & 39.8 & 158.7 & 93.7 & \textbf{97.8} & \textbf{96.8} & 64.3 & 49 \\
+Faster R-CNN (R50)~\cite{ren2015faster} & 41.1 & 181.5 & \underline{95.7} & \textbf{97.8} & 96.1 & 64.7 & 66 \\
+YOLOv8n~\cite{ultralytics2023} & 3.01 & 8.1 & 89.4 & 81.1 & 90.5 & 58.4 & 554 \\
+ISU-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \underline{66.8} & 454 \\
 \bottomrule
 \end{tabular*}
 \par\smallskip
@@ -274,13 +274,13 @@ R_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FN}_c},
 Here $P_c(r;t)$ is the interpolated precision at recall $r$. We report mAP50 at IoU~0.50 and mAP50--95 as the mean over IoU thresholds from 0.50 to 0.95 in steps of 0.05. In the Ultralytics validator, the evaluation recipe retains candidate detections from confidence 0.001, uses an NMS IoU threshold of 0.70, and limits detections to 16 per image. Reported P and R are class averages at IoU~0.50 at the score operating point that maximizes smoothed class-mean F1. For the other frameworks, P and R come from the recorded baseline evaluations. The confidence used to display prediction boxes and any confidence setting used by the on-machine prototype are separate operating points.
 
 \textit{Model complexity.}
-Parameter and FLOP counts refer to the detector with a $640\times640$ input.
+Parameter and FLOP counts refer to the detector with a $640\times640$ input. FPS is the forward-pass throughput of the detector with FP32 precision, batch size 1, and a $640\times640$ input on an RTX 3090, measured without pre- or post-processing.
 
 \subsection{Comparison With Other Detectors}
 \label{sec:comparison}
 Table~\ref{tab:comparison} shows that ISU-YOLO raises mAP50 from 90.5\% to 96.8\% and mAP50--95 from 58.4\% to 66.8\% relative to YOLOv8n. The gains are 6.3 and 8.4 percentage points, respectively. Precision increases from 89.4\% to 91.0\%, and recall increases from 81.1\% to 97.7\% under the same Ultralytics reporting rule. The higher mAP50--95 establishes a gain under evaluation averaged across the ten IoU thresholds.
 
-ISU-YOLO reaches 66.8\% mAP50--95 with 3.02~M parameters and 8.2 GFLOPs. RT-DETR-R18 reaches 67.7\% with 20.09~M parameters and 60.7 GFLOPs. The 0.9-point difference on this test split places ISU-YOLO close to RT-DETR-R18 in detection accuracy with a smaller model.
+ISU-YOLO reaches 66.8\% mAP50--95 with 3.02~M parameters and 8.2 GFLOPs at 454 FPS. RT-DETR-R18 reaches 67.7\% with 20.09~M parameters and 60.7 GFLOPs, but at 146 FPS. The 0.9-point difference on this test split places ISU-YOLO close to RT-DETR-R18 in detection accuracy with a smaller model and more than three times its throughput. YOLOv8n remains the fastest detector in the table at 554 FPS, but its mAP50--95 is 8.4 points lower; the roughly 18\% throughput difference from YOLOv8n reflects the attention and reconstruction operations added by the two modules.
 
 \subsection{Ablation Study}
 \label{sec:ablation}
@@ -358,7 +358,7 @@ Separate inspection of the test outputs also reveals errors made by ISU-YOLO. In
 
 \section{Conclusion}
 \label{sec:conclusion}
-This work presents an on-machine vision prototype and a detector for circular-knitting production images. The prototype was installed on a production machine to observe the moving fabric under dedicated illumination and transfer the acquired frames for edge processing. ISU-YOLO links directional evidence with interleaved strip attention and reconstructs local boundary detail with mean-preserving cell detail upsampling. On the image-level test split of 81 images and 91 marked instances, ISU-YOLO achieves 96.8\% mAP50 and 66.8\% mAP50--95 with 3.02 million parameters. Single-module ablations show that ISA and CDU each improve both metrics and that the combination performs best. Further evaluation will assess detector performance on splits grouped by fabric roll or production period.
+This work presents an on-machine vision prototype and a detector for circular-knitting production images. The prototype was installed on a production machine to observe the moving fabric under dedicated illumination and transfer the acquired frames for edge processing. ISU-YOLO links directional evidence with interleaved strip attention and reconstructs local boundary detail with mean-preserving cell detail upsampling. On the image-level test split of 81 images and 91 marked instances, ISU-YOLO achieves 96.8\% mAP50 and 66.8\% mAP50--95 with 3.02 million parameters at 454 FPS. Single-module ablations show that ISA and CDU each improve both metrics and that the combination performs best. Further evaluation will assess detector performance on splits grouped by fabric roll or production period.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

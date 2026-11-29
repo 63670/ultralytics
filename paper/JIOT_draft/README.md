@@ -6,7 +6,7 @@
 
 当前检测器 **ISU-YOLO** 配置为 `ultralytics/cfg/models/v8/yolov8n-fabric-ribbon-cell-detail.yaml`。P3/P4 骨干的交错条带注意力（ISA）对应 `C2fRibbonAttention`，两处颈部的单元细节上采样（CDU）对应 `CellDetailUpsample`。
 
-用户提供的结果对应 `runs/detect/jiot-ribbon-attention/cell-detail-upsample/6/weights/best.pt`。测试集共 81 张图、91 个实例，Precision 为 91.0%，Recall 为 97.7%，mAP50 为 96.8%，mAP50–95 为 66.8%。融合后参数量为 3,023,329，计算量为 8.2 GFLOPs。
+用户提供的结果对应 `runs/detect/jiot-ribbon-attention/cell-detail-upsample/6/weights/best.pt`。测试集共 81 张图、91 个实例，Precision 为 91.0%，Recall 为 97.7%，mAP50 为 96.8%，mAP50–95 为 66.8%。融合后参数量为 3,023,329，计算量为 8.2 GFLOPs，模型前向 454 FPS（RTX 3090、FP32、batch=1、640×640，不含前后处理）。对比表 `tab:comparison` 新增 FPS 列，基线速度沿用同一口径的实测值。
 
 对比表中 Ultralytics 模型的 P、R、mAP50 和 mAP50–95 来自各自的 `test_metrics.log`。YOLO26n 使用 `runs/detect/yolo26n/2/test_metrics.log`，对应 90.3%、86.2%、90.5%、58.2%。RT-DETR-R18、DETR-R50、Deformable DETR-R50 和 Faster R-CNN-R50 的 P、R 沿用 JMS 主对比表中同名、同组 mAP 的记录。
 
@@ -40,7 +40,7 @@ Fig. 6 沿用用户的 `compare.png`。按数据集文件匹配，图中的 9 �
 
 ### 历史结果
 
-当前 ISU-YOLO 此前的独立测速记录为 RTX 3090 模型前向 454 FPS，使用 FP32、batch=1、640×640。验证日志的 1.7 ms 属于验证阶段计时。
+当前 ISU-YOLO 的 454 FPS 已写入主对比表 `tab:comparison` 和实验协议，口径为 RTX 3090、FP32、batch=1、640×640 纯前向。验证日志的 1.7 ms 属于验证阶段计时。
 
 此前的 GESR-YOLO 对应 `sobel-bottleneck-phase-v3`，实测为 97.4% mAP50、65.5% mAP50–95 和 RTX 3090 491 FPS。Sobel-Guide 单独版为 94.3% / 61.5%，SARU 单独版为 93.4% / 61.6%。旧结构图由 `scripts/draw_v3_modules.py` 生成。旧 TIE 检测对比图与热力图属于 MCGI-YOLO；旧 22 FPS 属于此前的 RK3566 部署记录。
 
