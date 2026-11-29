@@ -4,6 +4,7 @@
 \usepackage{booktabs}
 \usepackage{cite}
 \usepackage{graphicx}
+\usepackage{textcomp}
 \usepackage{microtype}
 \usepackage{stfloats}
 \usepackage{xurl}
@@ -28,7 +29,7 @@
 \maketitle
 
 \begin{abstract}
-Persistent needle or yarn faults can produce repeated defects while a circular knitting machine continues to run. Inspecting the fabric during formation requires imaging the moving surface and locating defects against repetitive stitch patterns. We develop an on-machine vision prototype that uses machine motion to activate inspection and transfers images from an LED-illuminated industrial camera to an RK3588 edge unit over Ethernet. For defect localization, we propose ISU-YOLO. Interleaved strip attention links distant responses along faint horizontal and vertical traces. Cell detail upsampling uses aligned high-resolution features to recover local variation around narrow traces and hole boundaries while preserving the coarse feature mean of each cell. On an image-level test split of 81 production-line images with 91 annotated defects, ISU-YOLO achieves 96.8\% mAP50 and 66.8\% mAP50--95, improving on YOLOv8n by 6.3 and 8.4 percentage points, respectively, with approximately 3.02 million parameters.
+A persistent needle or yarn fault can affect additional fabric before its first visible defect is discovered during downstream inspection. To make defects observable during knitting, we developed and installed an on-machine vision prototype that integrates machine-motion sensing, LED-illuminated image acquisition, Ethernet image transfer, and edge processing. The acquired images contain faint horizontal and vertical traces whose visibility varies along their length, as well as holes with boundaries that can be difficult to localize. We propose ISU-YOLO, which links spatially separated responses through interleaved strip attention and uses high-resolution lateral features to recover local variation through mean-preserving cell detail upsampling. On an image-level test split of 81 production-line images containing 91 annotated defects, ISU-YOLO achieves 96.8\% mAP50 and 66.8\% mAP50--95, improving on YOLOv8n by 6.3 and 8.4 percentage points, respectively, with approximately 3.02 million parameters.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -38,32 +39,32 @@ Circular knitting, fabric defect detection, on-machine inspection, directional a
 \markboth{IEEE INTERNET OF THINGS JOURNAL}{}
 
 \section{Introduction}
-\IEEEPARstart{C}{ircular} knitting forms fabric continuously. If a needle fault or a yarn abnormality persists, successive portions of the fabric can be affected before the material reaches an inspection station. Earlier studies have examined fabric during circular knitting and shown that machine vision and brightness analysis can reveal defects in the fabric under formation~\cite{saeidi2005vision,takeuchi2018knitted}. Placing an observation point inside the machine gives the system an opportunity to see the defect as the affected fabric passes the camera during production.
+\IEEEPARstart{A}{} damaged needle in a circular knitting machine can leave a vertical line that continues into newly knitted fabric until the needle is replaced~\cite{takeuchi2018knitted}. If the line is discovered only during downstream inspection, the machine may have already produced more defective fabric that has to be sold at a lower grade. Drawing on interviews with ten fabric manufacturers, \c{C}elik et al.\ extrapolated their estimate to 949 circular-knitting manufacturers in T\"urkiye and put annual losses from downgraded fabric sales at approximately \texteuro{}38~million~\cite[p.~345]{celik2022circular}. Inspecting fabric on the machine gives the operator an opportunity to see the defect while production is still underway.
 
-The camera sees a limited region of the moving fabric. Between two processed frames, the fabric should move by no more than the effective width of that region along the direction of motion if the inspected strips are to meet. This requirement connects the camera position, illumination, and rate of completed detections. A camera facing the fabric path and illumination directed at the same patch provide a fixed observation region, and a machine-motion signal allows the system to enable inspection while fabric is passing through it.
+We integrate machine-state sensing, illuminated image acquisition, edge processing, and defect-event reporting in an on-machine prototype. A proximity sensor provides the motion signal that enables inspection. An industrial camera and dedicated LED illumination provide images of the fabric during knitting, and Ethernet transfers the images to an RK3588 edge unit. The defect image and its event record can be reported for operator review, linking the state of the machine with visual evidence of a fabric defect.
 
-A single elongated defect can cross several local regions of an acquired image. Its contrast can vary along the trace, and a weak segment may blend into regular stitches even when separated portions remain visible. To connect these portions at the higher-resolution P3 and P4 stages, interleaved strip attention (ISA) restricts each query to a narrow directional strip and samples positions at intervals along the strip. This grouping gives a query access to distant evidence along the likely defect direction. Narrow strips also bound the number of keys at each stage.
+The images acquired on the production line illustrate two localization difficulties. In the rightmost horizontal example of Fig.~\ref{fig:typical-defects}, the central portion of the stripe appears brighter and becomes harder to follow toward the right against the repetitive stitches. A detector that responds only to the clearest segments can return a box covering only part of one defect or several boxes along it. Across the width of a narrow trace, a small sideways shift can place the box over intact stitches and exclude part of the defect. Small holes and partially visible openings likewise require the detector to distinguish the defect boundary from the adjacent fabric.
 
-Localization also depends on the short dimension of a defect. For a thin box, even a small displacement across its short side can appreciably reduce its intersection over union (IoU). Nearest-neighbor upsampling copies one coarse response into four fine positions. Cell detail upsampling (CDU) uses an aligned lateral feature to vary those four responses and preserves their mean through a zero-mean correction. The reconstruction equations establish mean preservation, and the detection experiments assess localization on the acquired images.
+We design ISU-YOLO to associate evidence along a defect and preserve spatial differences across it. Interleaved strip attention (ISA) connects distant features along the horizontal and vertical directions observed in the production images. Cell detail upsampling (CDU) uses finer lateral features to recover variation within each reconstructed cell while preserving its coarse feature mean. We evaluate the detector on annotated images acquired with the installed prototype.
 
 The contributions are as follows.
 \begin{itemize}
-\item We develop and install an on-machine vision prototype that combines motion-activated inspection, illumination of the moving fabric, Ethernet image transfer, and edge processing.
-\item We introduce ISU-YOLO, which uses ISA to associate spatially separated evidence along elongated defects and CDU to recover local feature variation under a cell-mean preservation constraint.
-\item We evaluate detection on an image-level holdout from a circular-knitting production line and examine both class-level performance and errors on elongated traces and holes.
+\item We develop and install an on-machine prototype that integrates machine-motion sensing, illuminated imaging, edge processing, and defect-event reporting.
+\item We introduce ISU-YOLO, with directional feature association for elongated defects and mean-preserving detail reconstruction for localizing fine structures.
+\item We evaluate detector performance on an image-level holdout from a circular-knitting production line and examine class-level results and localization errors.
 \end{itemize}
 
 \section{Related Work}
 \label{sec:related-work}
 
 \subsection{On-Machine Fabric Inspection}
-Saeidi et al.~\cite{saeidi2005vision} captured fabric images during circular knitting and implemented online defect detection and classification using Gabor-wavelet features and a neural classifier. Takeuchi et al.~\cite{takeuchi2018knitted} analyzed brightness distributions in images of tubular knitted fabric to identify vertical line defects. Ni et al.~\cite{ni2025fast} studied the effect of illumination conditions on detection in fast-moving fabric. These studies address the timing of inspection and the visibility of anomalies during fabric formation. The prototype in this work uses machine motion to enable inspection of an illuminated fabric patch, sends camera images over Ethernet to an edge device, and uses a detector that returns one class and a bounding box per predicted defect instance. The target classes cover horizontal defects, vertical defects, and holes.
+Saeidi et al.~\cite{saeidi2005vision} inspected fabric during knitting and combined Gabor-wavelet features with a neural classifier to recognize defects online. Takeuchi et al.~\cite{takeuchi2018knitted} used microscope images of knitted samples to associate irregular brightness profiles with vertical lines, providing a basis for camera-based inspection. \c{C}elik et al.~\cite{celik2022circular} used encoder pulses to synchronize an illuminated line-scan camera on the machine and transferred images over Ethernet to a desktop in the mill's quality-control room for CNN-based classification. Ni et al.~\cite{ni2025fast} used segmentation of on-machine images under varying illumination and filtered false alarms due to cutlines. Our prototype uses machine motion to enable imaging and integrates edge detection and reviewable defect events into the inspection workflow. The detector returns instance boxes for horizontal defects, vertical defects, and holes.
 
 \subsection{Directional Modeling for Fabric Defects}
-CSWin splits attention into horizontal and vertical branches that operate on stripe-shaped windows~\cite{dong2022cswin}. MaxViT alternates local block attention with dilated grid attention to exchange information across distant positions using fixed-size groups~\cite{tu2022maxvit}. ISA combines a directional restriction with sparse sampling along the strip. Tokens in the same narrow strip are grouped by the remainder of their long-axis coordinate under division by the sampling step. This retains individual token locations while controlling how many positions each query sees. For oriented fabric defects, RRNet uses rotation-guided strip coupling in its prediction head to model anisotropic structure and orientation for oriented box detection~\cite{wang2026rrnet}. ISA exchanges features within the backbone along the two principal directions observed in the on-machine images and feeds a detector that predicts axis-aligned boxes.
+CSWin computes attention in horizontal and vertical stripe-shaped windows~\cite{dong2022cswin}. MaxViT combines local block attention with dilated grid attention for long-range interaction~\cite{tu2022maxvit}. ISA partitions each narrow strip by the remainder of the long-axis coordinate, so a group contains regularly spaced positions. RRNet uses rotation-guided strip coupling in the prediction head for oriented box detection~\cite{wang2026rrnet}. ISA exchanges features within the backbone along the two principal directions and supports axis-aligned box prediction.
 
 \subsection{Cross-Scale Feature Reconstruction}
-Feature pyramids fuse coarse semantic features with finer spatial features~\cite{lin2017fpn,liu2018panet}. CARAFE predicts content-dependent kernels that reassemble neighboring coarse features~\cite{wang2019carafe}. FADE jointly uses encoder and decoder features to generate upsampling kernels and uses a decoder-dependent gate to control the passage of encoder detail~\cite{lu2022fade}. FreqFusion uses adaptive filtering and offset-based resampling to reduce inconsistencies within objects and recover boundary detail~\cite{chen2024freqfusion}. CDU constrains the reconstruction within each $2\times2$ cell. It first subtracts the lateral cell mean, applies one shared gate across the four positions for each detail channel, and adds the projected residual to the coarse value replicated by nearest-neighbor upsampling. The constraint makes average pooling over each cell recover the corresponding coarse feature, $D_2(Y)=X$.
+Feature pyramids fuse coarse and fine features~\cite{lin2017fpn,liu2018panet}. CARAFE reassembles coarse features with content-dependent kernels~\cite{wang2019carafe}. FADE generates upsampling kernels from encoder and decoder features and controls the passage of encoder detail with a learned gate~\cite{lu2022fade}. FreqFusion recovers boundary detail using adaptive filtering and offset-based resampling~\cite{chen2024freqfusion}. CDU constrains the fine-scale correction by subtracting the lateral cell mean and sharing the gate across the four positions. This makes average pooling of the reconstructed feature recover the coarse input, $D_2(Y)=X$.
 
 \section{On-Machine Vision Inspection System}
 \label{sec:system}
@@ -76,20 +77,14 @@ The prototype observes the fabric during knitting. Fig.~\ref{fig:interactions} s
 \label{fig:interactions}
 \end{figure*}
 
-\subsection{Inspection Geometry and Image Acquisition}
-\label{sec:geometry}
-A Hikrobot industrial camera is mounted inside the machine and aimed at the fabric surface along its path past the camera. The LED illuminates the patch observed by the camera. As the fabric moves through this fixed patch, spatial coverage along the direction of motion depends on the displacement between the images that the detector actually processes. Let $v$ be the local fabric speed and $w$ the effective field-of-view span along that direction. At a processed-frame rate $f$, the fabric advances by $v/f$ between uniformly spaced frames. The ideal limiting case occurs when adjacent inspection strips just meet.
-\begin{equation}
-f_{\min}=\frac{v}{w}.
-\label{eq:coverage-rate}
-\end{equation}
-For a design example, take a nominal cylinder diameter of $D=1.016$~m (40~in), one revolution every $T=2$~s (30~r/min), and $w=0.16$~m. If the fabric travels one cylinder circumference per revolution in the observed region, the assumed speed is $v=\pi D/T\approx1.60$~m/s and the coverage requirement is about $10$ processed frames/s. This calculation assumes steady motion and evenly spaced processed frames. The production-line record establishes the installation and image collection, and the prototype's sustained processed-frame rate remains to be measured.
+\subsection{Machine Integration and Image Acquisition}
+A Hikrobot industrial camera is fixed to a support inside the circular knitting machine. The camera faces the fabric and the LED directs light onto the same area, making the stitches and surface defects visible in the acquired images. A proximity sensor near the rotating assembly provides machine-motion input to the STM32 controller. When motion is detected, the controller enables illumination and the system starts inspection. Image acquisition proceeds through the camera stream while inspection is enabled.
 
-\subsection{Rotation-Activated Inspection and Edge Architecture}
-A proximity sensor supplies machine-motion input to the STM32 controller. Motion activates illumination and enables the inspection stream. The sensor signal is used as a run-state input, and frames are acquired continuously during inspection. The industrial camera sends frames over RJ45 Ethernet to the RK3588 edge unit for image processing and detection. The RK3588 exchanges status and control signals with the STM32 over UART, separating the vision workload from the machine interface. When the detector reports a defect, the STM32 can issue a local stop command to the machine controller. The RK3588 can also send the defect image and event record to the cloud over the 4G link.
+\subsection{Edge Processing and Defect Reporting}
+The camera sends inspection images over RJ45 Ethernet to the RK3588 edge unit, which processes the images and runs the detector. The RK3588 exchanges status and control signals with the STM32 over UART. A detected defect can be reported over 4G with its image and event record for review. The STM32 also provides a local stop output to the machine controller.
 
-\subsection{Prototype Installation and Inspection Images}
-Fig.~\ref{fig:hardware} shows the camera and its support inside the machine, the proximity sensor near the rotating assembly, and the enclosed processing and control boards. The camera and illumination face the same fabric patch. During operation, the camera records the moving fabric texture and defects as they enter, cross, or leave the field of view.
+\subsection{Prototype Installation and Inspection Workflow}
+Fig.~\ref{fig:hardware} shows the camera support inside the machine, the proximity sensor at the rotating assembly, and the enclosed processing and control boards. With the machine running, the sensor enables inspection, the camera acquires illuminated images, and the edge device detects and records defect events for operator review.
 
 \begin{figure*}[!t]
 \centering
@@ -98,7 +93,7 @@ Fig.~\ref{fig:hardware} shows the camera and its support inside the machine, the
 \label{fig:hardware}
 \end{figure*}
 
-Fig.~\ref{fig:typical-defects} shows horizontal traces whose visibility varies along their length, narrow vertical traces that can extend nearly the height of the frame, and holes ranging from interior punctures to openings partially visible at the image edge. Across the 468 annotated boxes, the median long-to-short side ratios are 5.65 for horizontal defects, 8.82 for vertical defects, and 1.42 for holes. For $640\times640$ dataset images, the corresponding median short sides are 30.5, 30.6, and 27.8 pixels. Using a one-pixel tolerance to account for normalized box coordinates, 34 of 258 horizontal boxes, 33 of 100 vertical boxes, and 14 of 110 hole boxes reach the image edge. These box statistics summarize visible extent in the collected frames. The examples show why a detector must link distant parts of a trace and recover local differences around its boundaries.
+Fig.~\ref{fig:typical-defects} shows examples from the installed system. The horizontal traces vary in visibility along their length, the vertical traces can extend over much of the image, and the holes range from interior punctures to openings only partly visible at the edge. These observations guide the detector design in Section~\ref{sec:method}.
 
 \begin{figure*}[t]
 \centering
@@ -111,7 +106,9 @@ Fig.~\ref{fig:typical-defects} shows horizontal traces whose visibility varies a
 \label{sec:method}
 The on-machine images reveal two localization challenges. Evidence along an elongated defect can be separated by low-contrast segments, and the extent of a thin trace or a hole boundary depends on local spatial variation.
 
-\subsection{Network Architecture}
+\subsection{Defect Morphology and Network Architecture}
+Across the 468 annotated boxes, the median long-to-short side ratios are 5.65 for horizontal defects, 8.82 for vertical defects, and 1.42 for holes. In the $640\times640$ dataset images, the corresponding median short sides are 30.5, 30.6, and 27.8 pixels. Counting boxes within one pixel of the image boundary gives 34 of 258 horizontal defects, 33 of 100 vertical defects, and 14 of 110 holes. These figures characterize the size and visible extent of the structures that the detector must localize.
+
 We use YOLOv8n~\cite{ultralytics2023} as the reference detector because its compact backbone and three-scale detection head provide a lightweight starting point and a direct way to evaluate the two changes. As shown in Fig.~\ref{fig:isu-yolo}, ISA is inserted immediately after the backbone C2f outputs at P3 and P4. CDU replaces the two nearest-neighbor operations in the top-down path. At P5$\rightarrow$P4, the coarse input is the P5 backbone output and the lateral input is the ISA-refined P4 feature. At P4$\rightarrow$P3, the coarse input is the fused top-down P4 feature and the lateral input is the ISA-refined P3 feature. Each CDU output is then concatenated with the lateral feature that guided it. The bottom-up path and the detection head keep the YOLOv8n topology.
 
 \begin{figure*}[!t]
@@ -203,7 +200,7 @@ The three bias-free projections and the gate require $g(2C_x+C_l)+3g^2+g$ parame
 \label{sec:experimental-setup}
 \subsection{Dataset and Evaluation Scope}
 \label{sec:dataset}
-The images were collected on the circular-knitting production line using the on-machine setup described in Section~\ref{sec:system}. The dataset comprises 403 defect-containing images with 468 bounding-box annotations across three classes: horizontal defect, vertical defect, and hole. Table~\ref{tab:data} gives the training, validation, and test partitions. The COCO-format version uses the same image assignment as the YOLO-format version. The split is performed at the image level. Acquisition dates overlap across partitions, and the closest training and test timestamps recorded in the filenames differ by 0.365~s. The split records do not identify fabric rolls or capture sessions. Therefore, the results quantify detection performance on this image-level holdout from the production line.
+The images were collected on the circular-knitting production line using the on-machine setup described in Section~\ref{sec:system}. The dataset comprises 403 defect-containing images with 468 bounding-box annotations across three classes: horizontal defect, vertical defect, and hole. Table~\ref{tab:data} gives the training, validation, and test partitions. The COCO-format version uses the same image assignment as the YOLO-format version. The dataset was split at the image level, without grouping by fabric roll or acquisition session.
 
 \begin{table}[!htbp]
 \caption{Image and instance counts by split.}
@@ -231,21 +228,21 @@ Total & 403 & 468 & 258 & 100 & 110 \\
 \small
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.06}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
 \toprule
-Model & Params (M) & FLOPs (G) & P (\%) & R (\%) & mAP50 (\%) & mAP50--95 (\%) & FPS \\
+Model & Params (M) & FLOPs (G) & P (\%) & R (\%) & mAP50 (\%) & mAP50--95 (\%) \\
 \midrule
-YOLOv9t~\cite{wang2025yolov9} & \textbf{2.12} & 8.5 & 82.4 & 90.8 & 90.1 & 53.3 & 291 \\
-YOLOv10n~\cite{wang2024yolov10} & 2.78 & 8.8 & 88.6 & 74.2 & 88.2 & 58.5 & \underline{524} \\
-YOLO11n~\cite{ultralytics2023} & 2.62 & \underline{6.7} & 91.1 & 89.5 & 93.3 & 60.8 & 463 \\
-YOLO12n~\cite{tian2025yolov12} & 2.60 & 7.6 & 93.0 & 78.5 & 89.0 & 56.8 & 326 \\
-YOLO26n~\cite{ultralytics2023} & \underline{2.57} & \textbf{6.2} & 90.3 & 86.2 & 90.5 & 58.2 & 425 \\
-RT-DETR-R18~\cite{zhao2024rtdetr} & 20.09 & 60.7 & \textbf{97.7} & 94.5 & 95.2 & \textbf{67.7} & 146 \\
-DETR-R50~\cite{carion2020detr} & 41.28 & 77.3 & \textbf{97.7} & 94.5 & \underline{96.4} & 53.6 & 101 \\
-Deformable DETR-R50~\cite{zhu2021deformable} & 39.8 & 158.7 & 93.7 & \textbf{97.8} & \textbf{96.8} & 64.3 & 49 \\
-Faster R-CNN (R50)~\cite{ren2015faster} & 41.1 & 181.5 & \underline{95.7} & \textbf{97.8} & 96.1 & 64.7 & 66 \\
-YOLOv8n~\cite{ultralytics2023} & 3.01 & 8.1 & 89.4 & 81.1 & 90.5 & 58.4 & \textbf{554} \\
-ISU-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \underline{66.8} & 454 \\
+YOLOv9t~\cite{wang2025yolov9} & \textbf{2.12} & 8.5 & 82.4 & 90.8 & 90.1 & 53.3 \\
+YOLOv10n~\cite{wang2024yolov10} & 2.78 & 8.8 & 88.6 & 74.2 & 88.2 & 58.5 \\
+YOLO11n~\cite{ultralytics2023} & 2.62 & \underline{6.7} & 91.1 & 89.5 & 93.3 & 60.8 \\
+YOLO12n~\cite{tian2025yolov12} & 2.60 & 7.6 & 93.0 & 78.5 & 89.0 & 56.8 \\
+YOLO26n~\cite{ultralytics2023} & \underline{2.57} & \textbf{6.2} & 90.3 & 86.2 & 90.5 & 58.2 \\
+RT-DETR-R18~\cite{zhao2024rtdetr} & 20.09 & 60.7 & \textbf{97.7} & 94.5 & 95.2 & \textbf{67.7} \\
+DETR-R50~\cite{carion2020detr} & 41.28 & 77.3 & \textbf{97.7} & 94.5 & \underline{96.4} & 53.6 \\
+Deformable DETR-R50~\cite{zhu2021deformable} & 39.8 & 158.7 & 93.7 & \textbf{97.8} & \textbf{96.8} & 64.3 \\
+Faster R-CNN (R50)~\cite{ren2015faster} & 41.1 & 181.5 & \underline{95.7} & \textbf{97.8} & 96.1 & 64.7 \\
+YOLOv8n~\cite{ultralytics2023} & 3.01 & 8.1 & 89.4 & 81.1 & 90.5 & 58.4 \\
+ISU-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \underline{66.8} \\
 \bottomrule
 \end{tabular*}
 \par\smallskip
@@ -267,14 +264,14 @@ R_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FN}_c},
 \end{align}
 Here $P_c(r;t)$ is the interpolated precision at recall $r$. We report mAP50 at IoU~0.50 and mAP50--95 as the mean over IoU thresholds from 0.50 to 0.95 in steps of 0.05. In the Ultralytics validator, the evaluation recipe retains candidate detections from confidence 0.001, uses an NMS IoU threshold of 0.70, and limits detections to 16 per image. Reported P and R are class averages at IoU~0.50 at the score operating point that maximizes smoothed class-mean F1. For the other frameworks, P and R come from the recorded baseline evaluations. The confidence used to display prediction boxes and any confidence setting used by the on-machine prototype are separate operating points.
 
-\textit{Compute and throughput.}
-Parameter and FLOP counts refer to the detector with a $640\times640$ input. The throughput benchmark uses FP32 model-forward passes on an RTX 3090 at batch size~1 and $640\times640$ input resolution. It excludes image decoding, host-to-device transfer, preprocessing, and postprocessing outside the model forward pass.
+\textit{Model complexity.}
+Parameter and FLOP counts refer to the detector with a $640\times640$ input.
 
 \subsection{Comparison With Other Detectors}
 \label{sec:comparison}
 Table~\ref{tab:comparison} shows that ISU-YOLO raises mAP50 from 90.5\% to 96.8\% and mAP50--95 from 58.4\% to 66.8\% relative to YOLOv8n. The gains are 6.3 and 8.4 percentage points, respectively. Precision increases from 89.4\% to 91.0\%, and recall increases from 81.1\% to 97.7\% under the same Ultralytics reporting rule. The higher mAP50--95 establishes a gain under evaluation averaged across the ten IoU thresholds.
 
-ISU-YOLO reaches 66.8\% mAP50--95 with 3.02~M parameters, within 0.9 percentage points of the 67.7\% recorded by RT-DETR-R18 with 20.09~M parameters. The corresponding forward throughput is 454 FPS for ISU-YOLO, 554 FPS for YOLOv8n, and 146 FPS for RT-DETR-R18. These results put the accuracy of ISU-YOLO close to that of the larger RT-DETR-R18 on this split, with a measurable throughput cost relative to its own YOLOv8n reference.
+ISU-YOLO reaches 66.8\% mAP50--95 with 3.02~M parameters and 8.2 GFLOPs. RT-DETR-R18 reaches 67.7\% with 20.09~M parameters and 60.7 GFLOPs. The 0.9-point difference on this test split places ISU-YOLO close to RT-DETR-R18 in detection accuracy with a smaller model.
 
 \subsection{Ablation Study}
 \label{sec:ablation}
@@ -315,7 +312,7 @@ Separate inspection of the test outputs also reveals errors made by ISU-YOLO. In
 
 \section{Conclusion}
 \label{sec:conclusion}
-This work presents an on-machine vision prototype and a detector for circular-knitting production images. The prototype was installed on a production machine to observe the moving fabric under dedicated illumination and transfer the acquired frames for edge processing. ISU-YOLO links directional evidence with interleaved strip attention and reconstructs local boundary detail with mean-preserving cell detail upsampling. On the image-level test split of 81 images and 91 marked instances, ISU-YOLO achieves 96.8\% mAP50 and 66.8\% mAP50--95 with 3.02 million parameters. Further evaluation will measure acquisition continuity and sustained processed-frame rate during normal production and assess detector performance on splits grouped by production period or fabric roll.
+This work presents an on-machine vision prototype and a detector for circular-knitting production images. The prototype was installed on a production machine to observe the moving fabric under dedicated illumination and transfer the acquired frames for edge processing. ISU-YOLO links directional evidence with interleaved strip attention and reconstructs local boundary detail with mean-preserving cell detail upsampling. On the image-level test split of 81 images and 91 marked instances, ISU-YOLO achieves 96.8\% mAP50 and 66.8\% mAP50--95 with 3.02 million parameters. Further evaluation will assess detector performance on splits grouped by fabric roll or production period.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

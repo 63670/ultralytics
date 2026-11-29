@@ -6,16 +6,17 @@
 
 当前检测器 **ISU-YOLO** 配置为 `ultralytics/cfg/models/v8/yolov8n-fabric-ribbon-cell-detail.yaml`。P3/P4 骨干的交错条带注意力（ISA）对应 `C2fRibbonAttention`，两处颈部的单元细节上采样（CDU）对应 `CellDetailUpsample`。
 
-用户提供的结果对应 `runs/detect/jiot-ribbon-attention/cell-detail-upsample/6/weights/best.pt`。测试集共 81 张图、91 个实例，Precision 为 91.0%，Recall 为 97.7%，mAP50 为 96.8%，mAP50–95 为 66.8%。融合后参数量为 3,023,329，计算量为 8.2 GFLOPs。RTX 3090 的独立测速结果为 454 FPS，论文使用 FP32、batch=1、640×640 的模型前向口径。验证日志的 1.7 ms 属于验证阶段计时。
+用户提供的结果对应 `runs/detect/jiot-ribbon-attention/cell-detail-upsample/6/weights/best.pt`。测试集共 81 张图、91 个实例，Precision 为 91.0%，Recall 为 97.7%，mAP50 为 96.8%，mAP50–95 为 66.8%。融合后参数量为 3,023,329，计算量为 8.2 GFLOPs。
 
 对比表中 Ultralytics 模型的 P、R、mAP50 和 mAP50–95 来自各自的 `test_metrics.log`。YOLO26n 使用 `runs/detect/yolo26n/2/test_metrics.log`，对应 90.3%、86.2%、90.5%、58.2%。RT-DETR-R18、DETR-R50、Deformable DETR-R50 和 Faster R-CNN-R50 的 P、R 沿用 JMS 主对比表中同名、同组 mAP 的记录。
 
 ## 本轮改稿说明
 
-- 正文定位为面向圆形针织机的机上视觉巡检系统与疵点检测方法。独立系统章放在 ISU-YOLO 之前，依次交代视场与处理帧率的关系、转动启用与边缘架构、现场安装与图像。约 10 FPS 为按 40 英寸筒径、30 r/min 和 0.16 m 沿运动方向视场推得的设计算例。算法章和实验章分别交代机制和图像级留出评估。
+- 引言从织针故障持续产生疵布写起。行业背景引用 Çelik 等（2022）第 345 页基于企业访谈和行业外推的疵布降等损失估算。摘要和引言依次说明织造过程中观察瑕疵的价值、机上系统集成和检测问题。
+- 独立系统章放在 ISU-YOLO 之前，按机上采集、边缘检测和异常事件复核组织。长宽比、短边和触边统计写在检测器章开头。实验表保留检测指标、参数量和 FLOPs。
 - 系统章依次放入原系统图 `fig1.png`、安装图 `fig2.png`、典型瑕疵图 `typical.png`；检测器章使用原模型图 `fig3.png` 和现有模块机制图；对比仍使用原 `compare.png`。原对比图中的测试图分布在第 1、3、4、5 行。
 - 形态统计使用 YOLO 数据集全部划分的 468 个标注框。长宽比为长边除以短边，短边从各图的归一化坐标换算为像素，任一框边距图像边界不超过 1 像素即计为触边。横向、纵向、孔洞依次得到长宽比中位数 5.65、8.82、1.42，短边中位数 30.5、30.6、27.8 像素，触边数 34/258、33/100、14/110。
-- 根据 `pingwen_coco/split_summary.json` 和 YOLO 目录核对分割及实例数。COCO 版沿用 YOLO 图像划分。文件名时间戳显示训练图 `VFDS66RK26040002_20260730_105957760.jpg` 和测试图 `VFDS66RK26040002_20260730_105958125.jpg` 相差 0.365 s。现有记录只有图像级划分和采集时间，布卷与采集时段分组待核实。
+- 根据 `pingwen_coco/split_summary.json` 和 YOLO 目录核对分割及实例数。COCO 版沿用 YOLO 图像划分。本文评估基于图像级留出，按布卷或采集时段分组的评估待补。
 - 协议来自 `scripts/run_experiment.sh`、`tools/detection_comparison_models.json`，以及 RT-DETRv2 和 MMDetection 的 `pingwen` 配置。ISU-YOLO 为 seed 6。其余基线使用各自已记录的训练和评价流程。RT-DETRv2 和 MMDetection 的原始 P/R 计算点、实际种子及历史检查点记录需要归档复核，尤其是主表中 RT-DETR-R18 与 DETR-R50 相同的 P/R 数值。Fig. 6 使用已有叠图，实际绘图阈值需从原命令补录。
 
 ### 原检测对比图与误差案例
@@ -35,9 +36,10 @@ Fig. 6 沿用用户的 `compare.png`。按数据集文件匹配，图中的 9 �
 
 - 先在至少三个匹配种子下核对 YOLOv8n 与 ISU-YOLO。确认完整模型提升可重复后，以同一划分和种子补齐 `+ISA` 与 `+CDU`，同时报告四组总体 AP 的均值和标准差。ISA 补横向和纵向的分项 AP。CDU 补 AP75、AP50–95 及同图定位案例。
 - 根据布卷编号或采集时段建立分组测试，并核对相邻帧隔离。现有图像均含瑕疵，生产背景误报分析需要补充正常布面图像。
-- 优先记录正常生产片段的采集连续性、丢帧情况和实际处理帧率。RK3588 的 ISU-YOLO 板端吞吐量待实测。实际部署阈值和端侧 P/R 如需报告，应使用独立记录。
 
 ### 历史结果
+
+当前 ISU-YOLO 此前的独立测速记录为 RTX 3090 模型前向 454 FPS，使用 FP32、batch=1、640×640。验证日志的 1.7 ms 属于验证阶段计时。
 
 此前的 GESR-YOLO 对应 `sobel-bottleneck-phase-v3`，实测为 97.4% mAP50、65.5% mAP50–95 和 RTX 3090 491 FPS。Sobel-Guide 单独版为 94.3% / 61.5%，SARU 单独版为 93.4% / 61.6%。旧结构图由 `scripts/draw_v3_modules.py` 生成。旧 TIE 检测对比图与热力图属于 MCGI-YOLO；旧 22 FPS 属于此前的 RK3566 部署记录。
 
