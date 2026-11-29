@@ -1,20 +1,14 @@
 \documentclass[lettersize,journal]{IEEEtran}
 
 \usepackage{amsmath,amsfonts}
-\usepackage{array}
 \usepackage{booktabs}
 \usepackage{cite}
 \usepackage{graphicx}
 \usepackage{microtype}
-\usepackage{multirow}
 \usepackage{stfloats}
-\usepackage{placeins}
 \usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
-\usepackage{etoolbox}
 \graphicspath{{figures/}}
-
-\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 
 \setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
 \setlength{\dbltextfloatsep}{12pt plus 2pt minus 2pt}
@@ -24,7 +18,7 @@
 \begin{document}
 \raggedbottom
 
-\title{A Defect Detection and Closed-Loop Control System for Circular Knitting Machines}
+\title{Fabric Defect Detection in Circular Knitting via Interleaved Strip Attention and Mean-Preserving Upsampling}
 
 \author{Kangzhao Tan, Jiarui Zhang, Junjie Yu, Heng Wu, Jing Lin\textsuperscript{*}, Diyu Li\textsuperscript{*}, and Chunhua He\textsuperscript{*}%
 \thanks{Manuscript received xxxx xx, xxxx; revised xxxx xx, xxxx; accepted xxxx xx, xxxx. This work was supported in part by the National Natural Science Foundation of China under Grant U22A2012. \textit{(\textsuperscript{*}Corresponding authors: Jing Lin, Diyu Li, and Chunhua He.)}}%
@@ -34,128 +28,64 @@
 \maketitle
 
 \begin{abstract}
-Persistent needle or yarn abnormalities can produce repeated fabric defects during circular knitting. We present a dedicated defect detection and closed-loop control system that activates detection when the machine rotates, stops the machine when a defect is detected, and alerts the operator. The ISU-YOLO detector extends YOLOv8n with two components. Interleaved strip attention connects distant feature positions within narrow bands at the P3 and P4 backbone stages to model elongated defects. Cell detail upsampling uses high-resolution lateral features to recover local shape variation while conserving the mean of each reconstructed cell. On the production-line test set of 81 images and 91 defect instances, ISU-YOLO achieves 96.8\% mAP50 and 66.8\% mAP50--95, gains of 6.3 and 8.4 percentage points over the YOLOv8n reference. It reaches 454 frames/s for FP32 model forward passes on an RTX 3090 with batch size 1 and \(640\times640\) inputs.
+Elongated defects and holes in circular-knitted fabric can be difficult to distinguish from the repetitive stitch pattern. Evidence for a single horizontal or vertical defect can be separated by weak-contrast segments, and the boundaries of narrow defects and holes can depend on small differences between neighboring positions. We propose ISU-YOLO, which combines interleaved strip attention (ISA) with cell detail upsampling (CDU). ISA associates distant responses within narrow horizontal and vertical strips and returns the attended features to their original positions. CDU uses high-resolution lateral features to recover variation within each upsampled cell while preserving the corresponding coarse feature mean. On an image-level test split of 81 production-line images containing 91 annotated defects, ISU-YOLO achieves 96.8\% mAP50 and 66.8\% mAP50--95, improving on YOLOv8n by 6.3 and 8.4 percentage points, respectively, with approximately 3.02 million parameters.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Circular knitting machine, edge computing, fabric defect detection, interleaved strip attention, mean-preserving upsampling, YOLO.
+Circular knitting, fabric defect detection, grouped attention, mean-preserving upsampling, YOLO.
 \end{IEEEkeywords}
 
 \markboth{IEEE INTERNET OF THINGS JOURNAL}{}
 
 \section{Introduction}
-\IEEEPARstart{C}{ircular} knitting machines are key production equipment for high-volume weft-knit fabric, which is widely used in everyday clothing such as T-shirts and sportswear \cite{cottonworksKnitBasics,woolmarkCircularKnitting,cottonworksSingleDouble}. The International Textile Manufacturers Federation reported approximately 24,500 global shipments of circular knitting machines in 2025 \cite{itmf2025press}. Globally, approximately 92 million tonnes of textile waste are generated annually, highlighting the importance of reducing avoidable material losses \cite{unep2025textilewaste}. Conventional quality checks are often performed after knitting is completed. A persistent needle or yarn abnormality can therefore generate repeated defects along the fabric before discovery, accumulating substantial fabric waste and economic losses \cite{takeuchi2018knitted,akter2022material,xiang2023hooknet}. To prevent such losses, real-time detection during knitting is needed to identify these defects early and enable timely intervention before further defective fabric is produced.
+\IEEEPARstart{C}{ircular} knitting forms fabric continuously. A persistent needle or yarn fault can leave a sequence of defects before the affected fabric reaches an inspection station~\cite{takeuchi2018knitted,saeidi2005vision}. An industrial camera inside the machine can observe the moving fabric during formation. This placement makes early inspection possible and defines an image detection task in which each anomalous region must be assigned a defect class and localized within the frame.
 
-Edge computing offers a practical pathway toward such real-time detection, and has been increasingly adopted for industrial defect detection. In textile applications, Machado et al. deployed YOLO11n on a Jetson Orin Nano to detect solid-color cotton and linen fabrics on a fabric rolling line \cite{machado2025edgefabric}. Yan et al. deployed an improved YOLOv5s model on a Huawei Ascend 310-based Atlas platform to detect warp-knitted lace on warp-knitting machines \cite{yan2026warplace}. Beyond textile detection, Wang et al. and Zhang et al. deployed an improved YOLOv5s model for rail surface defect detection and an improved Faster R-CNN detector with convolutional feature reuse for UAV-based insulator defect detection, respectively, both on Jetson Xavier NX \cite{wang2024rail}, \cite{zhang2026uavedge}. Li et al. deployed LiteYOLO-ID on a Jetson TX2 NX for insulator defect detection \cite{li2024liteyolo}, and Zhao et al. implemented KAM-Net on a Xilinx ZCU102 FPGA for glass defect segmentation \cite{zhao2025kamnet}. These studies collectively demonstrate the applicability of edge computing to industrial defect detection in their respective scenarios. However, such platforms are not tailored to the sensing, control, and installation constraints of circular knitting machines. The relatively high cost of general-purpose computing platforms, together with the additional integration effort required for image acquisition and machine control, hinders economically viable deployment across large numbers of machines.
+The repetitive stitch pattern makes some elongated defects difficult to follow across an image. In the production frames in Fig.~\ref{fig:typical-defects}, horizontal and vertical defects vary in strength along their length. A faint segment may blend into the surrounding stitches even when distant portions of the same trace remain visible. An image detector therefore needs to associate evidence from separated positions along the direction of the defect to determine its extent.
 
-In terms of detection algorithms, YOLO-based detectors have been widely explored for industrial defect detection because of their efficient inference and explicit defect localization \cite{redmon2016yolo}. FA-YOLO combines receptive-field enhancement, attention, and adaptive spatial feature fusion \cite{yu2024fayolo}. DGHR-YOLO integrates deformable convolution for morphology adaptation with a high-level screening feature pyramid and lightweight feature processing \cite{zhang2025dghr}. Zhao et al. proposed attention-based multiscale feature fusion (AMFF), combining intralayer feature enhancement and cross-layer attention to strengthen weak defect representations on fabric and aluminum surfaces \cite{zhao2024amff}. An and Wan introduced JDCBL, combining contextual Transformer features with balanced contrastive learning to address scale variation and long-tailed defect categories in fabric detection \cite{an2025jdcbl}. Wang et al. developed RRNet, a lightweight rotated fabric defect detector that combines position-guided fusion and multiscale rotation-guided strip coupling to model elongated and tilted defect structures \cite{wang2026rrnet}. Together, these methods advance the representation of subtle defects, irregular shapes, and scale variation. Related work on photovoltaic-cell and pipeline-weld detection also explores task-specific feature pyramids, contextual relations, and lightweight rotated representations \cite{su2022baf,shen2024crnet,liu2025lrnet}. However, these methods are tailored to their respective detection targets and may not be directly applicable to defect detection on circular knitting machines. Defects on circular knitting machines exhibit diverse morphologies and scales, ranging from horizontal and vertical elongated patterns to localized holes. In addition, modules such as deformable convolution and attention often introduce substantial computational overhead, making them less suitable for deployment on resource-constrained edge devices.
+The same images also pose a local reconstruction problem. A thin trace or hole boundary can cross the four fine locations represented by a single coarse feature cell. Nearest-neighbor upsampling copies the coarse response to all four locations. The aligned high-resolution feature can help distinguish these locations, for example, when only part of the cell overlaps a hole boundary. This calls for a reconstruction that can introduce local differences while retaining the coarse response in the cell mean.
 
-We design and implement a dedicated defect detection and closed-loop control system for circular knitting machines. The system integrates an industrial camera with LED illumination, a wired Ethernet image link, a proximity sensor, and an edge device based on an RK3588 processor and an STM32 microcontroller. The ISU-YOLO detector addresses two spatial problems. Widely separated responses can belong to the same elongated defect, so interleaved strip attention (ISA) links distant backbone positions. At a finer scale, the four positions reconstructed from one coarse cell can contain different parts of a thin defect, an opening, or an irregular boundary. Cell detail upsampling (CDU) recovers these differences from the corresponding high-resolution feature.
+We propose ISU-YOLO, which combines directional attention in the backbone with mean-preserving detail reconstruction in the top-down feature pyramid. The two contributions are as follows.
+\begin{itemize}
+\item Interleaved strip attention (ISA) groups regularly spaced positions inside narrow horizontal and vertical strips. It lets distant positions exchange information and restores a separate attention output to each position on the original grid.
+\item Cell detail upsampling (CDU) transfers zero-mean detail from an aligned lateral feature. A gate shared by the four positions of each cell modulates the detail, preserving the corresponding coarse feature value as the mean of the reconstructed cell.
+\end{itemize}
+\noindent We evaluate the detector on bounding-box annotations from images acquired during circular-knitting production.
 
-The main contributions of our work are as follows.
-\begin{enumerate}
-  \renewcommand{\labelenumi}{\arabic{enumi})}
-  \item We design and implement a dedicated defect detection and closed-loop system for circular knitting machines, integrating image acquisition, camera transmission, edge inference, and local machine-stop control, and demonstrate its deployment on a real production line.
-  \item We apply ISA after the P3 and P4 backbone C2f aggregations. Small attention groups span the feature map and preserve the positions of the sampled features, allowing separated portions of an elongated defect to exchange information.
-  \item We develop CDU for the two top-down pyramid stages. A gate conditioned on coarse and lateral features controls how much of the lateral detail is added to each reconstructed cell.
-\end{enumerate}
+\section{Related Work}
+\label{sec:related-work}
 
-The remainder of this paper is organized as follows. Section~\ref{sec:system-design} presents the defect detection and closed-loop control system. Section~\ref{sec:method} describes the detector and its two components. Section~\ref{sec:experimental-setup} defines the dataset and evaluation protocol. Section~\ref{sec:results} presents quantitative and qualitative detector comparisons. Section~\ref{sec:conclusion} concludes.
+\subsection{Fabric Defect Detection}
+Early fabric inspection systems used image texture features to identify departures from the regular fabric pattern~\cite{kumar2008survey,ngan2011review}. Learned detectors use multiscale context aggregation, receptive-field enhancement, and deformable sampling to recover weak responses or accommodate defects of different shapes~\cite{xiang2023hooknet,yu2024fayolo,zhang2025dghr}. On-machine studies have examined knitted fabric during production, including imaging of moving fabric under different illumination conditions~\cite{saeidi2005vision,takeuchi2018knitted,ni2025fast}. In our on-machine frames, a defect can take the form of a faint directional trace covering a large part of the field of view, a small local puncture, or a large opening partly visible at the fabric edge. These appearances require both linking directional evidence and locating boundaries at different scales.
 
-\section{Defect Detection and Closed-Loop Control System}
-\label{sec:system-design}
-\subsection{System Overview}
-\label{sec:system-overview}
-Figure~\ref{fig:interactions} shows the connections among the knitting machine, the camera, the edge device, and the cloud service. When the operator starts the machine, a proximity sensor provides the rotation input to the STM32 controller and activates lighting and continuous inspection. The RK3588 receives images over Ethernet and runs the detector. When it detects a defect, it signals the STM32 through a UART link. The STM32 issues the stop command to the machine controller. The edge device also reports the defect image and record to the cloud through its 4G connection. The schematic shows MQTT for messages to the cloud and HTTP for operator access. After the operator resolves the production fault and restarts the machine, the rotation signal reactivates inspection.
+\subsection{Directional and Grouped Attention}
+Coordinate attention uses one-dimensional pooling to form directional descriptors~\cite{hou2021coordinate}. MaxViT uses local block attention and a grid partition to exchange information across distant positions, limiting the number of keys that each query processes~\cite{tu2022maxvit}. ISA uses this principle of restricted attention groups with a partition matched to the directional traces in the data. Each horizontal or vertical group contains spaced positions in a narrow strip, and each attended token is returned to its own location for subsequent localization.
 
-\begin{figure*}[!tbp]
-\centering
-\includegraphics[width=0.92\textwidth]{fig1.png}
-\caption{System architecture and inspection workflow. The industrial camera sends images to the RK3588 through RJ45 Ethernet. The STM32 communicates with the RK3588 over UART and interfaces with illumination, rotation sensing, and machine-stop control. A 4G link connects the edge device to the cloud.}
-\label{fig:interactions}
-\end{figure*}
+\subsection{Feature Upsampling and Cross-Scale Fusion}
+Feature pyramids combine low-resolution semantic features with higher-resolution lateral features~\cite{lin2017fpn,liu2018panet}. Fixed interpolation provides a simple alignment step. CARAFE learns content-dependent reassembly kernels~\cite{wang2019carafe}, and frequency-aware feature fusion uses cross-scale evidence to improve the recovery and alignment of local detail~\cite{chen2024freqfusion}. The problem considered here is how to introduce variation inside an upsampled cell while constraining the mean of the four fine responses to equal the original coarse response.
 
-\subsection{Power Supply Subsystem}
-The power adapter supplies the edge device, which controls the camera illumination. The installed AC/DC supply is a Mornsun LM35-23B12R2 rated at 12~V DC and 3~A, as shown in Fig.~\ref{fig:hardware}(F).
-
-\subsection{Image Acquisition and Transmission Subsystem}
-A Hikrobot industrial camera faces the moving fabric inside the machine (Fig.~\ref{fig:hardware}(B) and (C)). Dedicated LED illumination lights the inspection area. The camera sends a continuous stream of inspection images to the RK3588 board over an RJ45 Ethernet connection. The FOTEK KL-05N proximity sensor in Fig.~\ref{fig:hardware}(D) supplies the machine-motion input used to activate inspection.
-
-\subsection{Processor Subsystem}
-\label{sec:coverage}
-The inspection throughput needed for spatial coverage depends on fabric speed and the effective camera field of view. As a design example, consider a machine with a diameter of 40 in ($D=1.016$ m), a rotation period of $T=2$ s, and an effective field-of-view width of $w=0.16$ m along the direction of motion. The minimum frame rate for continuous coverage in this example is
-\begin{equation}
-f_{\min}=\frac{\pi D}{Tw}
-=\frac{\pi\times1.016}{2\times0.16}
-\approx9.97\ \mathrm{frames/s}
-\label{eq:coverage-rate}
-\end{equation}
-\noindent This example gives a design target of approximately 10 frames/s. The edge device uses the Rockchip RK3588 for image processing and inference and the STM32 for machine I/O. The RK3588 integrates four Cortex-A76 cores, four Cortex-A55 cores, and an NPU rated at 6 TOPS for INT8 operations \cite{rockchiprk3588}. The two processors communicate through UART.
-
-Table~\ref{tab:hardware-platforms} lists rated compute capabilities and reference prices for edge platforms used in related defect detection studies. The custom RK3588 board is listed with the processor's nominal compute capability.
-
-\begin{table}[!tbp]
-\caption{Hardware platforms used in related defect detection studies.}
-\label{tab:hardware-platforms}
-\centering
-\footnotesize
-\setlength{\tabcolsep}{3pt}
-\renewcommand{\arraystretch}{1.0}
-\begin{tabular}{@{}L{0.45\columnwidth}L{0.33\columnwidth}L{\dimexpr0.22\columnwidth-12pt\relax}@{}}
-\toprule
-Platform & Compute capability & Price (USD) \\
-\midrule
-NVIDIA Jetson TX2 NX\cite{li2024liteyolo} & 1.33 TFLOPS (FP16) & 249 \\
-NVIDIA Jetson Xavier NX\cite{wang2024rail,zhang2026uavedge} & 21 TOPS (INT8) & 399 \\
-NVIDIA Jetson Orin Nano\cite{machado2025edgefabric} & 40 TOPS (INT8) & 499 \\
-Huawei Ascend 310\cite{yan2026warplace} & 16 TOPS (INT8) & 550 \\
-AMD Xilinx ZCU102\cite{zhao2025kamnet} & 3.45 TOPS (INT8)\textsuperscript{\textdagger} & 3234 \\
-Custom RK3588 board\cite{rockchiprk3588} & 6 TOPS (INT8) & -- \\
-\bottomrule
-\end{tabular}
-\par\vspace{1pt}
-\begin{minipage}{\columnwidth}
-\footnotesize
-\textsuperscript{\textdagger}AMD reference INT8 peak for three B4096 DPU cores. A dash indicates that the custom board cost is unreported.
-\end{minipage}
-\renewcommand{\arraystretch}{1.0}
-\end{table}
-
-\subsection{Hardware Implementation}
-\label{sec:hardware-implementation}
-Figure~\ref{fig:hardware}(A) shows the installed system on the production line. The industrial camera is mounted inside the knitting machine to view the fabric path. The edge enclosure houses the processing and control boards, with connections for the camera, proximity sensor, power supply, and machine controller.
-
-\begin{figure*}[!tbp]
-\centering
-\includegraphics[width=0.98\textwidth]{fig2.png}
-\caption{Production-line installation and hardware. (A) System installed on a circular knitting machine. (B) Industrial camera. (C) Camera mounting inside the machine. (D) Proximity sensor. (E) Edge-device enclosure and boards. (F) AC/DC power supply.}
-\label{fig:hardware}
-\end{figure*}
-
-\section{Detection Algorithm}
+\section{Proposed Method}
 \label{sec:method}
-\subsection{Defect Morphology}
-Circular-knitting defects vary substantially in morphology and scale, from narrow horizontal and vertical patterns to small and large holes, as shown in Fig.~\ref{fig:typical-defects}. Elongated defects are characterized by a high aspect ratio. Their continuity spans large spatial regions, with some traces extending almost the full width or height of the image. The contrast with the surrounding knit texture can be weak along parts of a trace, leaving spatially separated responses that belong to the same continuous defect. The examples include bright horizontal bands and faint dark vertical lines against the repetitive stitch pattern. Small holes produce compact dark regions surrounded by intact fabric. Larger holes can form broad openings along the fabric edge, with curved or irregular contours. Some of these contours meet the image boundary, so only part of the opening is visible in the frame.
+\subsection{Defect Morphology and Network Overview}
+Figure~\ref{fig:typical-defects} shows representative examples of the three defect classes. A horizontal defect may be visible as a narrow streak with portions that are only slightly brighter than the surrounding knit. A long vertical defect can occupy only a small fraction of the image width and still extend nearly from top to bottom. Holes range from dark punctures enclosed by intact stitches to larger openings whose curved boundaries reach the edge of the visible fabric. Thus, evidence for a single elongated defect can be spread across much of the frame, and the limits of a thin trace or a hole may depend on differences between neighboring positions.
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=0.98\textwidth]{typical.png}
-\caption{Representative defects in circular-knitted fabric. Each row contains six examples. From top to bottom, the rows show horizontal defects (\emph{row}, red), vertical defects (\emph{col}, blue), and holes (\emph{hole}, green).}
+\caption{Defects in circular-knitted fabric. From top to bottom, the rows show horizontal defects (\emph{row}), vertical defects (\emph{col}), and holes.}
 \label{fig:typical-defects}
 \end{figure*}
 
-\subsection{Network Architecture}
-Figure~\ref{fig:isu-yolo} shows the two additions to YOLOv8n~\cite{ultralytics2023}. In the backbone, ISA follows the C2f blocks at P3 and P4 and connects spatially separated responses along elongated defects. In the top-down feature pyramid~\cite{lin2017fpn,liu2018panet}, CDU replaces nearest-neighbor upsampling at the P5-to-P4 and P4-to-P3 stages. At each stage, CDU uses the corresponding higher-resolution backbone feature to recover local spatial detail before fusion.
+We use YOLOv8n~\cite{ultralytics2023} as the reference detector because its compact backbone and three-scale detection head provide a lightweight starting point and a direct way to evaluate the two changes. As shown in Fig.~\ref{fig:isu-yolo}, ISA is inserted immediately after the backbone C2f outputs at P3 and P4. CDU replaces the two nearest-neighbor operations in the top-down path. At P5$\rightarrow$P4, the coarse input is the P5 backbone output and the lateral input is the ISA-refined P4 feature. At P4$\rightarrow$P3, the coarse input is the fused top-down P4 feature and the lateral input is the ISA-refined P3 feature. Each CDU output is then concatenated with the lateral feature that guided it. The bottom-up path and the detection head keep the YOLOv8n topology.
 
-\begin{figure*}[!tbp]
+\begin{figure*}[!t]
 \centering
 \includegraphics[width=0.98\textwidth]{fig3.png}
-\caption{ISU-YOLO architecture. ISA follows the P3 and P4 backbone C2f blocks. CDU reconstructs the P4 and P3 top-down features. Circled C denotes channel concatenation. Example inputs and corresponding detections are shown on the left and right, respectively.}
+\caption{ISU-YOLO architecture. Circled C denotes channel concatenation. Example inputs and corresponding detections appear on the left and right.}
 \label{fig:isu-yolo}
 \end{figure*}
 
 \subsection{Interleaved Strip Attention}
-ISA associates spatially separated evidence along elongated defects. Grouped attention provides a way to exchange information across a feature map with a limited number of key positions per query \cite{tu2022maxvit,fan2026randomgrouping}. In ISA, each group contains interleaved positions from a narrow strip, and its output retains a separate feature at each sampled position.
+ISA connects positions separated along each principal direction. It processes horizontal and vertical groups in separate branches and preserves a distinct feature at every input position.
 
 \subsubsection{Projection and Local Mixing}
 With the batch dimension omitted, let $F\in\mathbb{R}^{C\times H\times W}$ be the feature after C2f aggregation. A bias-free $1\times1$ convolution $W_{\mathrm{qkv}}$ projects $F$ to $6d$ channels, where $d$ is the query, key, and value dimension in each branch. A bias-free $3\times3$ depthwise convolution adds local context to give
@@ -166,7 +96,6 @@ Z' &= Z+\operatorname{DWConv}_{3\times3}(Z).
 \end{align}
 \noindent We split $Z'$ evenly along the channel dimension into horizontal and vertical branches. Each branch contains $3d$ channels, divided into $d$ channels each for queries, keys, and values. The depthwise operation mixes adjacent positions before the strip grouping at the original resolution.
 
-\begin{samepage}
 \subsubsection{Interleaved Strip Grouping}
 Let $(i,j)$ index a position with zero-based row and column coordinates. For strip width $b$ and sampling step $s$, group membership in the horizontal and vertical branches is specified by
 \begin{align}
@@ -174,10 +103,9 @@ Let $(i,j)$ index a position with zero-based row and column coordinates. For str
 \mathcal{G}_{\mathrm{v}}(i,j) &= (\lfloor j/b\rfloor,\,i\bmod s).
 \label{eq:isa-grouping}
 \end{align}
-\end{samepage}
-\noindent We use $b=2$ and $s=8$. One horizontal group, for example, includes both of the first two rows at columns $0,8,16,\ldots$. The neighboring positions at columns $1,9,17,\ldots$ belong to another group in the same strip. The vertical branch uses the same operation with the row and column coordinates exchanged. Bottom and right padding completes partial groups at the feature-map boundaries.
+\noindent We use $b=2$ and $s=8$. One horizontal group, for example, includes both of the first two rows at columns $0,8,16,\ldots$. Figure~\ref{fig:module-mechanisms}(a) highlights this group. The positions at columns $1,9,17,\ldots$ belong to a different group in the same strip. The vertical branch uses the same operation with the row and column coordinates exchanged. Bottom and right padding completes partial groups at the feature-map boundaries.
 
-\subsubsection{Group Attention and Residual Output}
+\subsubsection{Group Attention and Spatial Restoration}
 For a group of $n$ positions, the query, key, and value matrices $Q$, $K$, and $V$ each have size $n\times d$. Scaled dot-product attention produces the group output
 \begin{equation}
 A=\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d}}+\mathcal{M}\right)V,
@@ -190,8 +118,15 @@ F_{\mathrm{out}}=F+W_o[A_{\mathrm{h}},A_{\mathrm{v}}].
 \end{equation}
 \noindent Zero-initializing $W_o$ makes $F_{\mathrm{out}}=F$ at initialization. For $640\times640$ inputs, the P3 and P4 grids are $80\times80$ and $40\times40$, respectively. Thus each query attends to 20 positions per branch at P3 and 10 at P4. With $d=8$, the input and output projections require $6Cd$ and $2Cd$ weights, respectively, and local mixing adds $9(6d)$ depthwise weights. At the two stages ($C=64$ and $C=128$), ISA adds 13,152 weights in total.
 
-\subsection{Cell Detail Upsampling}
-Nearest-neighbor upsampling replicates one coarse value across four finer positions. Local variation within these four positions matters when a thin trace or a hole boundary passes through the cell. Following the use of fine-scale evidence in cross-scale feature fusion \cite{chen2024freqfusion}, CDU adds a detail term derived from the lateral feature. We construct the term so that its mean vanishes within each upsampled cell.
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{isu-yolo-grouping-and-cell.pdf}
+\caption{Examples of ISA and CDU. (a) One group in each directional branch. (b) Four positions in one reconstructed cell, with a zero-sum gated correction.}
+\label{fig:module-mechanisms}
+\end{figure*}
+
+\subsection{Mean-Preserving Cell Detail Upsampling}
+The left grid in Fig.~\ref{fig:module-mechanisms}(b) shows the four identical responses obtained by nearest-neighbor upsampling of one coarse value. CDU adds detail from the aligned lateral feature, using a cell-level gate to regulate how much of that detail is transferred. The right grid shows how the four output responses can differ while their mean remains equal to the coarse value.
 
 \subsubsection{Within-Cell Detail Extraction}
 With the batch dimension omitted, let $X\in\mathbb{R}^{C_x\times H\times W}$ be the coarse feature and $L\in\mathbb{R}^{C_l\times2H\times2W}$ the aligned lateral feature. Denote nearest-neighbor upsampling by a factor of two as $U_2$ and average pooling over nonoverlapping $2\times2$ cells as $D_2$. The base is $N=U_2(X)$. A bias-free $1\times1$ projection $W_l$ maps $L$ to $g=4$ detail channels. Subtracting the mean $M$ from the four positions of each cell gives the detail map $D$ as
@@ -223,64 +158,53 @@ D_2(Y) &= X+W_p\!\left(G\odot D_2(D)\right)\notag\\
        &= X.
 \label{eq:cell-mean-preservation}
 \end{align}
-\noindent Equation~\eqref{eq:cell-mean-preservation} describes the CDU output in exact arithmetic before lateral concatenation. The responses within a cell can vary with local shape while their mean retains the coarse response. At initialization $W_p=0$, so the module starts from the nearest-neighbor output $N$.
+\noindent Equation~\eqref{eq:cell-mean-preservation} holds in exact arithmetic for the CDU output before lateral concatenation. The same gate and linear projection act at all four positions, so the four corrections sum to zero independently in each output channel. At initialization $W_p=0$, so the module starts from the nearest-neighbor output $N$.
 
 The three bias-free projections and the gate require $g(2C_x+C_l)+3g^2+g$ parameters per CDU. At the P5-to-P4 and P4-to-P3 stages, $(C_x,C_l)$ equals $(256,128)$ and $(128,64)$, respectively. The two CDUs add 3,944 parameters, bringing the total addition of ISA and CDU to 17,096 parameters over YOLOv8n.
 
-\section{Experimental Setup}
+\section{Experimental Evaluation}
 \label{sec:experimental-setup}
-\subsection{Dataset}
-The dataset was collected from a circular-knitting production line and comprises 403 images with 468 annotated instances of horizontal defects, vertical defects, and holes. The training, validation, and test sets contain 282, 40, and 81 images, respectively (Table~\ref{tab:data}).
+\subsection{On-Machine Image Acquisition and Dataset}
+\label{sec:acquisition}
+Figure~\ref{fig:hardware} shows the inspection setup on a circular-knitting production line. A Hikrobot industrial camera is mounted inside the machine and views the moving fabric under dedicated LED illumination. A proximity sensor supplies the motion signal used to activate inspection. Frames are sent over RJ45 Ethernet to an RK3588 edge device. In the prototype workflow in Fig.~\ref{fig:interactions}, the RK3588 can signal the STM32 controller over UART to stop the machine after a detection and send an event record to the cloud over 4G.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.88\textwidth]{fig1.png}
+\caption{On-machine inspection prototype, including image acquisition, machine control, and cloud reporting.}
+\label{fig:interactions}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.84\textwidth]{fig2.png}
+\caption{On-machine image acquisition. (A) Production-line installation. (B) Camera. (C) Camera mount. (D) Proximity sensor. (E) Processing and control boards. (F) Power supply.}
+\label{fig:hardware}
+\end{figure*}
+
+The dataset comprises 403 images with 468 bounding-box annotations across three classes: horizontal defect, vertical defect, and hole. Table~\ref{tab:data} gives the training, validation, and test partitions. Each image contains at least one annotated defect. The COCO-format version uses the same image assignment as the YOLO-format version. The split is performed at the image level. Acquisition dates overlap across partitions, and the closest training and test timestamps recorded in the filenames differ by 0.365~s. The split records do not identify fabric rolls or capture sessions. Therefore, the results quantify detection performance on this image-level holdout from the production line.
+
 \begin{table}[!htbp]
-\caption{Image-level split and defect-instance counts in the real production-line dataset.}
+\caption{Image and instance counts by split.}
 \label{tab:data}
 \centering
 \footnotesize
 \begin{tabular}{lrrrrr}
 \toprule
-Split & Images & Instances & Row & Col & Hole \\
+Split & Images & Instances & Horiz. & Vert. & Hole \\
 \midrule
 Train & 282 & 329 & 174 & 75 & 80 \\
 Validation & 40 & 48 & 24 & 13 & 11 \\
 Test & 81 & 91 & 60 & 12 & 19 \\
+\midrule
+Total & 403 & 468 & 258 & 100 & 110 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-\subsection{Implementation Details}
+\subsection{Experimental Protocol}
 \label{sec:implementation}
-\begin{table}[!htbp]
-\caption{Training protocol and edge-system prototype configuration.}
-\label{tab:implementation}
-\centering
-\footnotesize
-\setlength{\tabcolsep}{3pt}
-\renewcommand{\arraystretch}{1.08}
-\begin{tabular}{@{}L{0.21\columnwidth}L{0.23\columnwidth}L{\dimexpr0.56\columnwidth-12pt\relax}@{}}
-\toprule
-Category & Parameter & Specification \\
-\midrule
-\multirow[t]{2}{0.21\columnwidth}{Training setup}
-& Hardware & Intel i7-13700KF; NVIDIA RTX 3090 (24 GB) \\
-& Software & Ubuntu 24.04, Python 3.10.20, PyTorch 2.4.1+cu124, and Ultralytics 8.4.140 \\
-\midrule
-Edge prototype & Hardware & Rockchip RK3588 and STM32 \\
-\midrule
-Data protocol
-& Input resolution & Fixed at $640\times640$ \\
-\midrule
-\multirow[t]{4}{0.21\columnwidth}{Training dynamics}
-& Batch & 16  \\
-& Maximum epochs & 300 \\
-& Patience & 80 epochs \\
-& Optimizer & Automatic selection in Ultralytics \\
-\bottomrule
-\end{tabular}
-\renewcommand{\arraystretch}{1.0}
-\end{table}
-
 \begin{table*}[!t]
-\caption{Test-set detector comparison. Parameters are in millions, FLOPs in billions, and P, R, and mAP in percent. Bold and underlined values indicate first and second ranks, with ties sharing a rank.}
+\caption{Test-set detector comparison. Bold and underlined entries denote the best and second-best values.}
 \label{tab:comparison}
 \centering
 \small
@@ -288,7 +212,7 @@ Data protocol
 \renewcommand{\arraystretch}{1.06}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
 \toprule
-Model & Params & FLOPs & P & R & mAP50 & mAP50--95 & FPS \\
+Model & Params (M) & FLOPs (G) & P (\%) & R (\%) & mAP50 (\%) & mAP50--95 (\%) & FPS \\
 \midrule
 YOLOv9t~\cite{wang2025yolov9} & \textbf{2.12} & 8.5 & 82.4 & 90.8 & 90.1 & 53.3 & 291 \\
 YOLOv10n~\cite{wang2024yolov10} & 2.78 & 8.8 & 88.6 & 74.2 & 88.2 & 58.5 & \underline{524} \\
@@ -307,67 +231,70 @@ ISU-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \underl
 \renewcommand{\arraystretch}{1.0}
 \end{table*}
 
-Table~\ref{tab:implementation} summarizes the training protocol and the edge prototype. The proposed detector uses \texttt{yolov8n.pt} initialization. The reported results use the best validation checkpoint from the run with seed~6. Other comparison models use available pretrained checkpoints from their respective implementations.
+\textit{Training and checkpoint selection.}
+ISU-YOLO is trained in Ultralytics 8.4.140 on an RTX 3090 using $640\times640$ images and compatible weights from the pretrained \texttt{yolov8n.pt} checkpoint. The training recipe uses batch size 16, a maximum of 300 epochs, early-stopping patience of 80 epochs, and automatic optimizer selection. We evaluate the checkpoint with the highest validation mAP50--95 from seed~6. The other Ultralytics detectors use the corresponding pretrained model weights. RT-DETR-R18 uses the RT-DETRv2 training and evaluation pipeline with a COCO-pretrained R18 checkpoint and batch size 2. The MMDetection baselines use the corresponding COCO-pretrained weights, batch size 2, and a 300-epoch schedule, with checkpoints selected by validation COCO box mAP. The COCO-format test is run with framework-specific preprocessing. RT-DETRv2 uses $640\times640$ at evaluation. The MMDetection configurations retain aspect-ratio-preserving resize to fit within $1333\times800$. Table~\ref{tab:comparison} reports the available detector runs on the same image-level test partition.
 
-\begin{figure*}[p]
-\centering
-\includegraphics[width=\textwidth,height=0.90\textheight,keepaspectratio]{compare.png}
-\caption{Qualitative comparison on nine selected fabric images, including five training images and four test images. The columns show ground-truth labels, predictions from five baseline detectors, and ISU-YOLO (Ours). Red, blue, and green boxes indicate row, col, and hole defects, respectively.}
-\label{fig:detection-comparison}
-\end{figure*}
-
-\subsection{Evaluation Metrics}
-\label{sec:evaluation}
-Intersection over union (IoU) is the ratio of the intersection area to the union area of a predicted box and a ground-truth box. At a given IoU threshold $t$, precision ($P$) and recall ($R$) are computed from true positives (TP), false positives (FP), and false negatives (FN). Average precision (AP) integrates the precision--recall curve for class $c$, and mean average precision (mAP) averages AP across the $N_c=3$ classes.
+\textit{Detection metrics.}
+A prediction is matched to a ground-truth box using intersection over union (IoU). For a class $c$ at IoU threshold~$t$, precision $P_c$ and recall $R_c$ depend on the counts of true positives (TP), false positives (FP), and false negatives (FN). Average precision $\mathrm{AP}_c(t)$ summarizes the precision--recall curve over the detection scores, and $\mathrm{mAP}(t)$ averages the per-class AP values. In continuous form,
 \begin{align}
-P &= \frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FP}},
-\label{eq:precision}\\*
-R &= \frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}},
-\label{eq:recall}\\*
-\mathrm{AP}_c(t) &= \int_0^1 P_c(r;t)\,\mathrm{d}r,
-\label{eq:ap}\\*
-\mathrm{mAP}(t) &= \frac{1}{N_c}\sum_{c=1}^{N_c}\mathrm{AP}_c(t).
+P_c &= \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FP}_c}, \qquad
+R_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FN}_c},
+\label{eq:precision-recall}\\
+\mathrm{AP}_c(t) &= \int_0^1 P_c(r;t)\,\mathrm{d}r, \notag\\
+\mathrm{mAP}(t) &= \frac{1}{3}\sum_{c=1}^{3}\mathrm{AP}_c(t).
 \label{eq:metrics}
 \end{align}
-\noindent Here $P_c(r;t)$ is precision at recall $r$ for class $c$ and IoU threshold $t$. mAP50 is $\mathrm{mAP}(0.50)$, and mAP50--95 averages $\mathrm{mAP}(t)$ over ten IoU thresholds from 0.50 to 0.95 in steps of 0.05. For the Ultralytics detectors, overall precision and recall are class averages at IoU 0.50, evaluated at the confidence threshold that maximizes the smoothed class-mean F1 score. P, R, AP, and mAP are reported as percentages.
+Here $P_c(r;t)$ is the interpolated precision at recall $r$. We report mAP50 at IoU~0.50 and mAP50--95 as the mean over IoU thresholds from 0.50 to 0.95 in steps of 0.05. In the Ultralytics validator, the evaluation recipe retains candidate detections from confidence 0.001, uses an NMS IoU threshold of 0.70, and limits detections to 16 per image. Reported P and R are class averages at IoU~0.50 at the score operating point that maximizes smoothed class-mean F1. For the other frameworks, P and R come from the recorded baseline evaluations. The confidence used to display prediction boxes and any confidence setting used by the on-machine prototype are separate operating points.
 
-Model parameters and FLOPs are measured at $640\times640$ input resolution using each model's respective framework. GPU throughput measures the model's forward pass on an RTX 3090 at FP32 precision, batch size 1, and $640\times640$ input resolution. It excludes image decoding and preprocessing, host-to-device transfer, and postprocessing outside the model's forward pass.
+\textit{Compute and throughput.}
+Parameter and FLOP counts refer to the detector with a $640\times640$ input. The throughput benchmark uses FP32 model-forward passes on an RTX 3090 at batch size~1 and $640\times640$ input resolution. It excludes image decoding, host-to-device transfer, preprocessing, and postprocessing outside the model forward pass.
 
-\section{Results and Discussion}
-\label{sec:results}
 \subsection{Comparison With Other Detectors}
-As shown in Table~\ref{tab:comparison}, ISU-YOLO ties Deformable DETR-R50 for the highest reported mAP50 (96.8\%) and ranks second in mAP50--95 (66.8\%). It improves on the YOLOv8n reference by 6.3 and 8.4 percentage points, respectively. Its precision of 91.0\% and recall of 97.7\% exceed the YOLOv8n values by 1.6 and 16.6 percentage points, respectively. The fused model has 3,023,329 parameters and requires 8.2 GFLOPs at \(640\times640\) input resolution. Its reported throughput is 454 FPS, compared with 554 FPS for YOLOv8n and 463 FPS for YOLO11n. RT-DETR-R18 achieves 67.7\% mAP50--95 at 146 FPS, with 20.09 M parameters and 60.7 GFLOPs. The comparison reports the accuracy and computation of the complete detector. A matched-seed component study is needed to estimate the contributions of attention and upsampling individually.
+\label{sec:comparison}
+Table~\ref{tab:comparison} shows that ISU-YOLO raises mAP50 from 90.5\% to 96.8\% and mAP50--95 from 58.4\% to 66.8\% relative to YOLOv8n. The gains are 6.3 and 8.4 percentage points, respectively. Precision increases from 89.4\% to 91.0\%, and recall increases from 81.1\% to 97.7\% under the same Ultralytics reporting rule. The higher mAP50--95 establishes a gain under evaluation averaged across the ten IoU thresholds.
 
-\subsection{Performance by Defect Category}
-\label{sec:category-results}
+ISU-YOLO reaches 66.8\% mAP50--95 with 3.02~M parameters, within 0.9 percentage points of the 67.7\% recorded by RT-DETR-R18 with 20.09~M parameters. The corresponding forward throughput is 454 FPS for ISU-YOLO, 554 FPS for YOLOv8n, and 146 FPS for RT-DETR-R18. These results put the accuracy of ISU-YOLO close to that of the larger RT-DETR-R18 on this split, with a measurable throughput cost relative to its own YOLOv8n reference.
+
+\subsection{Ablation Study}
+\label{sec:ablation}
+The component study defines four configurations: YOLOv8n, YOLOv8n with ISA at P3 and P4, YOLOv8n with CDU at both upsampling stages, and the full detector with both modules. The available measurements cover the unmodified and full detectors in Table~\ref{tab:comparison}. The effects of individual modules remain to be measured on the same split with matched training seeds. Class-specific AP for horizontal and vertical defects is relevant to the ISA comparison. AP75, AP50--95, and cases involving thin traces or edge holes can help assess the localization effect of CDU.
+
+\subsection{Qualitative and Error Analysis}
+\label{sec:error-analysis}
+Table~\ref{tab:category-results} shows that the hole class has the lowest precision (81.6\%) and AP50 (91.6\%) for ISU-YOLO. Its AP50--95 is 64.3\%, compared with 64.8\% for horizontal defects and 71.4\% for vertical defects. The test set contains 19 holes and 12 vertical defects, so these figures describe the observed test split and provide limited evidence about a general class ranking.
+
 \begin{table}[!htbp]
-\caption{Test-set detection results by defect category.}
+\caption{ISU-YOLO test results by class. P, R, and AP are in percent.}
 \label{tab:category-results}
 \centering
 \footnotesize
 \setlength{\tabcolsep}{2pt}
 \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
 \toprule
-Category & Instances & P (\%) & R (\%) & AP50 (\%) & AP50--95 (\%) \\
+Class & $n$ & P & R & AP50 & AP50--95 \\
 \midrule
-Row & 60 & 95.2 & 99.4 & 99.4 & 64.8 \\
-Col & 12 & 96.2 & 100.0 & 99.5 & 71.4 \\
+Horizontal defect & 60 & 95.2 & 99.4 & 99.4 & 64.8 \\
+Vertical defect & 12 & 96.2 & 100.0 & 99.5 & 71.4 \\
 Hole & 19 & 81.6 & 93.6 & 91.6 & 64.3 \\
 \midrule
 Overall & 91 & 91.0 & 97.7 & 96.8 & 66.8 \\
 \bottomrule
 \end{tabular*}
 \end{table}
+Figure~\ref{fig:detection-comparison} shows nine selected images. On the test image in the fifth row, YOLOv8n produces overlapping boxes for one long vertical defect, and ISU-YOLO displays one box spanning the trace. On the training images in the seventh and eighth rows, ISU-YOLO displays one box for each fabric-edge opening. YOLOv8n misses the opening in the seventh row and places several overlapping boxes on the larger opening in the eighth row. These rows illustrate the range of edge-hole appearances.
 
-Table~\ref{tab:category-results} reports the validator's precision, recall, and average precision for each defect category. The reported recall is 99.4\% for row defects and 100.0\% for col defects. Holes have the lowest precision, at 81.6\%, and a recall of 93.6\%. The test set contains 12 col instances and 19 hole instances.
+Separate inspection of the test outputs also reveals errors made by ISU-YOLO. In one frame, the detector displays overlapping boxes at a fabric-edge opening, extending onto intact fabric beyond the annotated bounds. In another frame, the displayed predictions omit a dark interior hole marked in the ground truth. These cases illustrate localization and missed-detection errors at the visualization operating point.
 
-\subsection{Qualitative Comparison}
-Figure~\ref{fig:detection-comparison} shows predictions on selected fabric images. ISU-YOLO localizes both the horizontal and vertical defects in the second and third rows. In the seventh row, ISU-YOLO localizes the hole near the image boundary, while YOLOv8n displays no prediction box for that image.
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{compare.png}
+\caption{Qualitative comparison on five training images and four test images. Test examples occupy rows 1, 3, 4, and 5. The final column shows ISU-YOLO.}
+\label{fig:detection-comparison}
+\end{figure*}
 
-\FloatBarrier
 \section{Conclusion}
 \label{sec:conclusion}
-This paper presents a defect detection and closed-loop control system for circular knitting machines. The system integrates rotation-activated inspection, Ethernet image transmission, RK3588 edge computing, STM32-based machine control, and remote alerts. ISU-YOLO uses ISA to connect distant responses and CDU to recover fine local shape information. On the production-line test set, it achieves 96.8\% mAP50 and 66.8\% mAP50--95. Its reported throughput is 454 FPS for FP32 model forward passes on an RTX 3090 at batch size 1. Further evaluation will examine the module contributions across matched seeds and measure detector throughput on the RK3588 edge device.
+Detecting defects in circular-knitting images requires associating directional evidence over long distances and retaining local differences at defect boundaries. ISU-YOLO addresses these two requirements with interleaved strip attention in the backbone and mean-preserving cell detail upsampling in the top-down pyramid. On the current image-level test split of 81 images and 91 instances, it achieves 96.8\% mAP50 and 66.8\% mAP50--95 with 3.02~M parameters. Future evaluation will use grouped splits by fabric roll or production period to assess generalization beyond this image-level split.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

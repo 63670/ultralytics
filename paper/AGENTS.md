@@ -21,7 +21,7 @@
 ## JIOT 草稿
 
 - 后续 JIOT 论文修改基于 `JIOT_draft/manuscript.tex`，使用 `templates/` 提供的标准 IEEEtran 模板；具体入口见 `JIOT_draft/AGENTS.md`。
-- `JIOT_draft/` 从 TIE 投稿版迁移，暂时保留 MCGI-YOLO 的方法、图片和实测结果。新模型及实验结果后续在该目录更新。
+- `JIOT_draft/` 以 ISU-YOLO 和圆形针织生产图像的疵点检测为主线，采集原型流程放在实验节。该稿使用本目录的模型结构、图表和实验数据。
 - `Elsevier_submission/` 和历史 `JIOT_DMFR_draft/` 不随 JIOT 新稿修改。
 
 ## VS Code 编译入口
