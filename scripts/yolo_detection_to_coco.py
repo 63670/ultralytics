@@ -36,7 +36,7 @@ def read_classes(root: Path) -> list[str]:
     return names
 
 
-def read_boxes(label: Path, width: int, height: int, class_count: int) -> list[dict]:
+def read_boxes(label: Path, width: int, height: int, category_ids: list[int]) -> list[dict]:
     boxes = []
     for line_number, line in enumerate(label.read_text(encoding="utf-8-sig").splitlines(), start=1):
         if not line.strip():
@@ -50,7 +50,7 @@ def read_boxes(label: Path, width: int, height: int, class_count: int) -> list[d
             cx, cy, bw, bh = map(float, parts[1:])
         except ValueError as error:
             raise ValueError(f"{location}: invalid class ID or box coordinates") from error
-        if not 0 <= class_id < class_count:
+        if not 0 <= class_id < len(category_ids):
             raise ValueError(f"{location}: class ID {class_id} is outside the class list")
         if not all(math.isfinite(value) for value in (cx, cy, bw, bh)) or bw <= 0 or bh <= 0:
             raise ValueError(f"{location}: coordinates must be finite and box dimensions positive")
@@ -63,7 +63,7 @@ def read_boxes(label: Path, width: int, height: int, class_count: int) -> list[d
         box_width, box_height = right - left, bottom - top
         boxes.append(
             {
-                "category_id": class_id + 1,
+                "category_id": category_ids[class_id],
                 "bbox": [left, top, box_width, box_height],
                 "area": box_width * box_height,
                 "iscrowd": 0,
@@ -80,6 +80,7 @@ def convert_split(root: Path, split_dir: str, categories: list[dict]) -> tuple[d
     if not paths:
         raise ValueError(f"No images found in {images_dir}")
 
+    category_ids = [category["id"] for category in categories]
     images, annotations = [], []
     backgrounds, missing_labels = 0, 0
     for image_id, path in enumerate(paths, start=1):
@@ -92,7 +93,7 @@ def convert_split(root: Path, split_dir: str, categories: list[dict]) -> tuple[d
         )
         label = labels_dir / path.relative_to(images_dir).with_suffix(".txt")
         if label.is_file():
-            boxes = read_boxes(label, width, height, len(categories))
+            boxes = read_boxes(label, width, height, category_ids)
         else:
             missing_labels += 1
             boxes = []  # YOLO also treats missing labels as background images.
@@ -104,18 +105,20 @@ def convert_split(root: Path, split_dir: str, categories: list[dict]) -> tuple[d
     return coco, backgrounds, missing_labels
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(*, for_rtdetr: bool = False) -> None:
+    default_output = "annotations_rtdetr" if for_rtdetr else "annotations"
+    description = "Convert YOLO boxes to COCO JSON with zero-based class IDs for RT-DETR." if for_rtdetr else __doc__
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--data-root", type=Path, required=True, help="YOLO root with data.yaml and train/valid/test")
-    parser.add_argument("--output", type=Path, help="New annotation directory (default: DATA_ROOT/annotations)")
+    parser.add_argument("--output", type=Path, help=f"New annotation directory (default: DATA_ROOT/{default_output})")
     args = parser.parse_args()
     root = args.data_root.expanduser().resolve()
-    output = args.output.expanduser().absolute() if args.output else root / "annotations"
+    output = args.output.expanduser().absolute() if args.output else root / default_output
     if output.exists() or output.is_symlink():
         parser.error(f"output directory already exists: {output}. Choose a new directory with --output.")
     try:
         names = read_classes(root)
-        categories = [{"id": index, "name": name} for index, name in enumerate(names, start=1)]
+        categories = [{"id": index, "name": name} for index, name in enumerate(names, start=0 if for_rtdetr else 1)]
         val_dir = "valid" if (root / "valid").is_dir() else "val"
         output.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(prefix=".yolo-coco-", dir=output.parent) as temporary:
@@ -136,8 +139,12 @@ def main() -> None:
     except (OSError, ValueError, yaml.YAMLError) as error:
         parser.error(str(error))
     print(f"COCO annotations: {output}")
-    print(f"metainfo = dict(classes={tuple(names)!r})")
-    print(f"num_classes = {len(names)}")
+    if for_rtdetr:
+        print(f"num_classes: {len(names)}")
+        print("remap_mscoco_category: False")
+    else:
+        print(f"metainfo = dict(classes={tuple(names)!r})")
+        print(f"num_classes = {len(names)}")
 
 
 if __name__ == "__main__":
