@@ -146,20 +146,20 @@ Let $(i,j)$ index a position with zero-based row and column coordinates. For str
 \mathcal{G}_{\mathrm{v}}(i,j) &= (\lfloor j/b\rfloor,\,i\bmod s).
 \label{eq:isa-grouping}
 \end{align}
-\noindent We use $b=2$ and $s=8$. One horizontal group, for example, includes both of the first two rows at columns $0,8,16,\ldots$. Figure~\ref{fig:module-mechanisms}(a) highlights this group. The positions at columns $1,9,17,\ldots$ belong to a different group in the same strip. The vertical branch uses the same operation with the row and column coordinates exchanged. Bottom and right padding completes partial groups at the feature-map boundaries.
+\noindent We use $b=2$ and $s=8$. One horizontal group, for example, includes both of the first two rows at columns $0,8,16,\ldots$. Figure~\ref{fig:module-mechanisms}(a) highlights this group. The positions at columns $1,9,17,\ldots$ belong to a different group in the same strip. The vertical branch uses the same operation with the row and column coordinates exchanged.
 
 \subsubsection{Group Attention and Spatial Restoration}
-For a group of $n$ positions, the query, key, and value matrices $Q$, $K$, and $V$ each have size $n\times d$. Scaled dot-product attention produces the group output
+For a group of $n$ valid feature-map positions, stacking one vector per position gives the query, key, and value matrices $Q$, $K$, and $V$, each of size $n\times d$. Scaled dot-product attention produces the group output
 \begin{equation}
-A=\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d}}+\mathcal{M}\right)V,
+A=\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d}}\right)V,
 \label{eq:ribbon-attention}
 \end{equation}
-\noindent where the mask $\mathcal{M}$ suppresses padded keys and softmax is applied across keys. The group outputs are scattered back to their spatial locations and padded positions are cropped. A bias-free $1\times1$ convolution $W_o$ projects the concatenated maps $A_{\mathrm{h}},A_{\mathrm{v}}\in\mathbb{R}^{d\times H\times W}$ to $C$ channels for the residual update
+\noindent where softmax is applied across the keys in the group. Each output row is restored to its original spatial position. A bias-free $1\times1$ convolution projects the concatenated maps $A_{\mathrm{h}},A_{\mathrm{v}}\in\mathbb{R}^{d\times H\times W}$ to $C$ channels for the residual update
 \begin{equation}
-F_{\mathrm{out}}=F+W_o[A_{\mathrm{h}},A_{\mathrm{v}}].
+F_{\mathrm{out}}=F+\operatorname{Conv}_{1\times1}\!\left([A_{\mathrm{h}},A_{\mathrm{v}}]\right).
 \label{eq:ribbon-residual}
 \end{equation}
-\noindent Zero-initializing $W_o$ makes $F_{\mathrm{out}}=F$ at initialization. For $640\times640$ inputs, the P3 and P4 grids are $80\times80$ and $40\times40$, respectively. Thus each query attends to 20 positions per branch at P3 and 10 at P4. With $d=8$, the input and output projections require $6Cd$ and $2Cd$ weights, respectively, and local mixing adds $9(6d)$ depthwise weights. At the two stages ($C=64$ and $C=128$), ISA adds 13,152 weights in total.
+\noindent The output convolution is initialized with zero weights, so $F_{\mathrm{out}}=F$ at initialization. For $640\times640$ inputs, the P3 and P4 grids are $80\times80$ and $40\times40$, respectively. Thus each query attends to 20 positions per branch at P3 and 10 at P4. With $d=8$, the input and output projections require $6Cd$ and $2Cd$ weights, respectively, and local mixing adds $9(6d)$ depthwise weights. At the two stages ($C=64$ and $C=128$), ISA adds 13,152 weights in total.
 
 \begin{figure*}[!t]
 \centering
