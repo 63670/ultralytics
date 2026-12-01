@@ -17,11 +17,11 @@
 - 系统章依次放入原系统图 `fig1.png`、安装图 `fig2.png`、典型瑕疵图 `typical.png`；检测器章使用原模型图 `fig3.png` 和现有模块机制图；对比仍使用原 `compare.png`。原对比图中的测试图分布在第 1、3、4、5 行。
 - 形态统计使用 YOLO 数据集全部划分的 468 个标注框。长宽比为长边除以短边，短边从各图的归一化坐标换算为像素，任一框边距图像边界不超过 1 像素即计为触边。横向、纵向、孔洞依次得到长宽比中位数 5.65、8.82、1.42，短边中位数 30.5、30.6、27.8 像素，触边数 34/258、33/100、14/110。
 - 根据 `pingwen_coco/split_summary.json` 和 YOLO 目录核对分割及实例数。COCO 版沿用 YOLO 图像划分。本文评估基于图像级留出，按布卷或采集时段分组的评估待补。
-- 协议来自 `scripts/run_experiment.sh`、`tools/detection_comparison_models.json`，以及 RT-DETRv2 和 MMDetection 的 `pingwen` 配置。ISU-YOLO 为 seed 6。其余基线使用各自已记录的训练和评价流程。RT-DETRv2 和 MMDetection 的原始 P/R 计算点、实际种子及历史检查点记录需要归档复核，尤其是主表中 RT-DETR-R18 与 DETR-R50 相同的 P/R 数值。Fig. 7 使用已有叠图，实际绘图阈值需从原命令补录。
+- 协议来自 `scripts/run_experiment.sh`、`tools/detection_comparison_models.json`，以及 RT-DETRv2 和 MMDetection 的 `pingwen` 配置。ISU-YOLO 为 seed 6。其余基线使用各自已记录的训练和评价流程。RT-DETRv2 和 MMDetection 的原始 P/R 计算点、实际种子及历史检查点记录需要归档复核，尤其是主表中 RT-DETR-R18 与 DETR-R50 相同的 P/R 数值。Fig. 9 使用已有叠图，实际绘图阈值需从原命令补录。
 
 ### 原检测对比图与误差案例
 
-Fig. 7 沿用用户的 `compare.png`。按数据集文件匹配，图中的 9 行包括 5 张训练图和 4 张测试图。
+Fig. 9 沿用用户的 `compare.png`。按数据集文件匹配，图中的 9 行包括 5 张训练图和 4 张测试图。
 
 | 测试图行号 | 图像文件名 |
 | --- | --- |

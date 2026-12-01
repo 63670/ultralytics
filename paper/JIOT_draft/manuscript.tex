@@ -128,7 +128,14 @@ We use YOLOv8n~\cite{ultralytics2023} as the reference detector because its comp
 \end{figure*}
 
 \subsection{Interleaved Strip Attention}
-ISA connects positions separated along each principal direction. It processes horizontal and vertical groups in separate branches and preserves a distinct feature at every input position.
+ISA connects positions separated along each principal direction. As shown in the upper panel of Fig.~\ref{fig:isa-cdu}, it processes horizontal and vertical groups in separate branches and preserves a distinct feature at every input position.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.64\textwidth]{ISA+CDU.png}
+\caption{Structure of ISA (top) and CDU (bottom).}
+\label{fig:isa-cdu}
+\end{figure*}
 
 \subsubsection{Projection and Local Mixing}
 With the batch dimension omitted, let $F\in\mathbb{R}^{C\times H\times W}$ be the feature after C2f aggregation. A bias-free $1\times1$ convolution $W_{\mathrm{qkv}}$ projects $F$ to $6d$ channels, where $d$ is the query, key, and value dimension in each branch. A bias-free $3\times3$ depthwise convolution adds local context to give
@@ -147,6 +154,15 @@ Let $(i,j)$ index a position with zero-based row and column coordinates. For str
 \label{eq:isa-grouping}
 \end{align}
 \noindent We use $b=2$ and $s=8$. One horizontal group, for example, includes both of the first two rows at columns $0,8,16,\ldots$. Figure~\ref{fig:module-mechanisms}(a) highlights this group. The positions at columns $1,9,17,\ldots$ belong to a different group in the same strip. The vertical branch uses the same operation with the row and column coordinates exchanged.
+
+Fig.~\ref{fig:isg} illustrates the stacking of the group matrices for $Q$, $K$, and $V$ in a smaller horizontal example. Each matrix row holds the vector of one spatial position, and each matrix in the stack corresponds to one group.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{ISG.png}
+\caption{Horizontal interleaved strip grouping in a $4\times4$ example with $b=s=2$ and $d=4$.}
+\label{fig:isg}
+\end{figure*}
 
 \subsubsection{Group Attention and Spatial Restoration}
 For a group of $n$ valid feature-map positions, stacking one vector per position gives the query, key, and value matrices $Q$, $K$, and $V$, each of size $n\times d$. Scaled dot-product attention produces the group output
@@ -169,7 +185,7 @@ F_{\mathrm{out}}=F+\operatorname{Conv}_{1\times1}\!\left([A_{\mathrm{h}},A_{\mat
 \end{figure*}
 
 \subsection{Mean-Preserving Cell Detail Upsampling}
-The left grid in Fig.~\ref{fig:module-mechanisms}(b) shows the four identical responses obtained by nearest-neighbor upsampling of one coarse value. CDU adds detail from the aligned lateral feature, using a cell-level gate to regulate how much of that detail is transferred. The right grid shows how the four output responses can differ while their mean remains equal to the coarse value.
+The left grid in Fig.~\ref{fig:module-mechanisms}(b) shows the four identical responses obtained by nearest-neighbor upsampling of one coarse value. The lower panel of Fig.~\ref{fig:isa-cdu} shows how CDU adds detail from the aligned lateral feature, using a cell-level gate to regulate how much of that detail is transferred. The right grid in Fig.~\ref{fig:module-mechanisms}(b) shows how the four output responses can differ while their mean remains equal to the coarse value.
 
 \subsubsection{Within-Cell Detail Extraction}
 With the batch dimension omitted, let $X\in\mathbb{R}^{C_x\times H\times W}$ be the coarse feature and $L\in\mathbb{R}^{C_l\times2H\times2W}$ the aligned lateral feature. Denote nearest-neighbor upsampling by a factor of two as $U_2$ and average pooling over nonoverlapping $2\times2$ cells as $D_2$. The base is $N=U_2(X)$. A bias-free $1\times1$ projection $W_l$ maps $L$ to $g=4$ detail channels. Subtracting the mean $M$ from the four positions of each cell gives the detail map $D$ as
