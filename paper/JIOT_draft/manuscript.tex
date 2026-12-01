@@ -258,6 +258,13 @@ ISU-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \underl
 \renewcommand{\arraystretch}{1.0}
 \end{table*}
 
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fps_vs_mAP.png}
+\caption{Inference throughput versus detection accuracy on the test set.}
+\label{fig:fps-map}
+\end{figure*}
+
 \textit{Training and checkpoint selection.}
 ISU-YOLO is trained in Ultralytics 8.4.140 on an RTX 3090 using $640\times640$ images and compatible weights from the pretrained \texttt{yolov8n.pt} checkpoint. The training recipe uses batch size 16, a maximum of 300 epochs, early-stopping patience of 80 epochs, and automatic optimizer selection. We evaluate the checkpoint with the highest validation mAP50--95 from seed~6. The other Ultralytics detectors use the corresponding pretrained model weights. RT-DETR-R18 uses the RT-DETRv2 training and evaluation pipeline with a COCO-pretrained R18 checkpoint and batch size 2. The MMDetection baselines use the corresponding COCO-pretrained weights, batch size 2, and a 300-epoch schedule, with checkpoints selected by validation COCO box mAP. The COCO-format test is run with framework-specific preprocessing. RT-DETRv2 uses $640\times640$ at evaluation. The MMDetection configurations retain aspect-ratio-preserving resize to fit within $1333\times800$. Table~\ref{tab:comparison} reports the available detector runs on the same image-level test partition.
 
@@ -290,7 +297,7 @@ Here $P_c(r;t)$ is the interpolated precision at recall $r$. We report mAP50 at 
 \label{sec:comparison}
 Table~\ref{tab:comparison} shows that ISU-YOLO raises mAP50 from 90.5\% to 96.8\% and mAP50--95 from 58.4\% to 66.8\% relative to YOLOv8n. The gains are 6.3 and 8.4 percentage points, respectively. Precision increases from 89.4\% to 91.0\%, and recall increases from 81.1\% to 97.7\% under the same Ultralytics reporting rule. The higher mAP50--95 establishes a gain under evaluation averaged across the ten IoU thresholds.
 
-ISU-YOLO reaches 66.8\% mAP50--95 with 3.02~M parameters and 8.2 GFLOPs at 454 FPS. RT-DETR-R18 reaches 67.7\% with 20.09~M parameters and 60.7 GFLOPs, but at 146 FPS. The 0.9-point difference on this test split places ISU-YOLO close to RT-DETR-R18 in detection accuracy with a smaller model and more than three times its throughput. YOLOv8n remains the fastest detector in the table at 554 FPS, but its mAP50--95 is 8.4 points lower; the roughly 18\% throughput difference from YOLOv8n reflects the attention and reconstruction operations added by the two modules.
+Fig.~\ref{fig:fps-map} plots both accuracy metrics against inference throughput. ISU-YOLO reaches 66.8\% mAP50--95 with 3.02~M parameters and 8.2 GFLOPs at 454 FPS. RT-DETR-R18 reaches 67.7\% with 20.09~M parameters and 60.7 GFLOPs, but at 146 FPS. The 0.9-point difference on this test split places ISU-YOLO close to RT-DETR-R18 in detection accuracy with a smaller model and more than three times its throughput. YOLOv8n remains the fastest detector in the table at 554 FPS, but its mAP50--95 is 8.4 points lower; the roughly 18\% throughput difference from YOLOv8n reflects the attention and reconstruction operations added by the two modules.
 
 \subsection{Ablation Study}
 \label{sec:ablation}
