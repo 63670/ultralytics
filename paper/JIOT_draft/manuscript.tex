@@ -211,7 +211,7 @@ The three bias-free projections and the gate require $g(2C_x+C_l)+3g^2+g$ parame
 \label{sec:experimental-setup}
 \subsection{Dataset and Evaluation Scope}
 \label{sec:dataset}
-The prototype supplied 403 defect-containing images with 468 annotated boxes. Table~\ref{tab:data} gives the image and instance counts for each partition. The YOLO and COCO annotations use the same image assignments. The split unit is an image. The resulting test measures performance on held-out frames from this acquisition setting. Evaluating transfer to another roll or production session would require a grouped split. Since every image contains a defect, false alarms on uninterrupted normal fabric require separate production footage.
+The Pingwen dataset contains 403 defect-containing images acquired with the prototype and 468 annotated boxes. Table~\ref{tab:data} gives the image and instance counts for each partition. The YOLO and COCO annotations use the same image assignments. The split unit is an image. The resulting test measures performance on held-out frames from this acquisition setting. Evaluating transfer to another roll or production session would require a grouped split. Since every image contains a defect, false alarms on uninterrupted normal fabric require separate production footage.
 
 \begin{table}[!htbp]
 \caption{Image and instance counts by split.}
@@ -233,7 +233,7 @@ Total & 403 & 468 & 258 & 100 & 110 \\
 \subsection{Experimental Protocol}
 \label{sec:implementation}
 \begin{table*}[!t]
-\caption{Test-set detector comparison. Bold and underlined entries denote the best and second-best values of parameters, FLOPs, and accuracy; FPS is the forward throughput of the detector.}
+\caption{Detector comparison on the Pingwen test set. Bold and underlined entries denote the best and second-best values of parameters, FLOPs, and accuracy; FPS is the forward throughput of the detector.}
 \label{tab:comparison}
 \centering
 \small
@@ -263,12 +263,12 @@ SAMP-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \under
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{fps_vs_mAP.png}
-\caption{RTX 3090 forward throughput versus test mAP@50 (left) and mAP@50:95 (right). Each point represents one detector from Table~\ref{tab:comparison}.}
+\caption{RTX 3090 forward throughput versus Pingwen test mAP@50 (left) and mAP@50:95 (right). Each point represents one detector from Table~\ref{tab:comparison}.}
 \label{fig:fps-map}
 \end{figure*}
 
 \textit{Training and checkpoint selection.}
-SAMP-YOLO is trained in Ultralytics 8.4.140 on an RTX 3090 using $640\times640$ images and compatible weights from the pretrained \texttt{yolov8n.pt} checkpoint. The training recipe uses batch size 16, a maximum of 300 epochs, early-stopping patience of 80 epochs, and automatic optimizer selection. We evaluate the checkpoint with the highest validation mAP@50:95 from seed~6. The other Ultralytics detectors use the corresponding pretrained model weights. RT-DETR-R18 uses the RT-DETRv2 training and evaluation pipeline with a COCO-pretrained R18 checkpoint and batch size 2. The MMDetection baselines use the corresponding COCO-pretrained weights, batch size 2, and a 300-epoch schedule, with checkpoints selected by validation COCO box mAP. The COCO-format test is run with framework-specific preprocessing. RT-DETRv2 uses $640\times640$ at evaluation. The MMDetection configurations retain aspect-ratio-preserving resize to fit within $1333\times800$. Table~\ref{tab:comparison} reports the available detector runs on the same image-level test partition.
+SAMP-YOLO is trained in Ultralytics 8.4.140 on an RTX 3090 using $640\times640$ images and compatible weights from the pretrained \texttt{yolov8n.pt} checkpoint. The training recipe uses batch size 16, a maximum of 300 epochs, early-stopping patience of 80 epochs, and automatic optimizer selection. We evaluate the checkpoint with the highest validation mAP@50:95 from seed~6. The other Ultralytics detectors use the corresponding pretrained model weights. RT-DETR-R18 uses the RT-DETRv2 training and evaluation pipeline with a COCO-pretrained R18 checkpoint and batch size 2. The MMDetection baselines use the corresponding COCO-pretrained weights, batch size 2, and a 300-epoch schedule, with checkpoints selected by validation COCO box mAP. The COCO-format test is run with framework-specific preprocessing. RT-DETRv2 uses $640\times640$ at evaluation. The MMDetection configurations retain aspect-ratio-preserving resize to fit within $1333\times800$. Table~\ref{tab:comparison} reports the detector results on the same image-level Pingwen test partition.
 
 \textit{Model complexity.}
 Parameter and FLOP counts refer to the detector with a $640\times640$ input. FPS is the forward-pass throughput of the detector with FP32 precision, batch size 1, and a $640\times640$ input on an RTX 3090, measured without pre- or post-processing.
@@ -300,6 +300,85 @@ Here $P_c(r;t)$ is the interpolated precision at recall $r$. We report mAP@50 at
 On the 81 held-out images, SAMP-YOLO reaches 96.8\% mAP@50 and 66.8\% mAP@50:95 (Table~\ref{tab:comparison}). Relative to YOLOv8n, the gains are 6.3 and 8.4 percentage points. Under the same Ultralytics reporting rule, precision increases from 89.4\% to 91.0\% and recall from 81.1\% to 97.7\%. The improvement therefore extends beyond the single confidence operating point used to report precision and recall.
 
 The two panels of Fig.~\ref{fig:fps-map} show how the comparison changes with the overlap criterion. At IoU 0.50, SAMP-YOLO ties Deformable DETR-R50 at 96.8\%. Across the ten IoU thresholds, RT-DETR-R18 leads at 67.7\%, 0.9 points above SAMP-YOLO. SAMP-YOLO uses 3.02~M parameters against 20.09~M for RT-DETR-R18 and runs at 454 versus 146 FPS. Its cost relative to YOLOv8n is a decline from 554 to 454 FPS in the same GPU forward benchmark. These measurements exclude camera transfer, preprocessing, postprocessing, and machine control. End-to-end inspection latency on the RK3588 remains to be measured.
+
+\subsection{Evaluation on BDFD9\_v3}
+\label{sec:bdfd9}
+The BDFD9\_v3 test split contains 162 annotated instances from nine defect categories. Table~\ref{tab:bdfd-overall} reports the available detector results. AP follows the COCO evaluation protocol with all object sizes and at most 100 detections per image for each category. For P, R, and macro F1, detections are matched at IoU~0.50. One confidence threshold per model maximizes the mean of the class F1 scores on the evaluated split. Precision and recall are then averaged across the nine classes at that threshold.
+
+\begin{table*}[!t]
+\caption{Overall detector results on the BDFD9\_v3 test split. Bold indicates the best reported value in each metric column.}
+\label{tab:bdfd-overall}
+\centering
+\small
+\renewcommand{\arraystretch}{1.04}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Model & mAP@50 (\%) & mAP@50:95 (\%) & P (\%) & R (\%) & Macro F1 (\%) & Confidence \\
+\midrule
+YOLOv8n & 84.97 & 42.80 & 86.77 & 81.97 & 83.70 & 0.3986 \\
+YOLOv9t & 85.72 & 43.86 & 86.57 & 79.91 & 81.84 & 0.3559 \\
+YOLOv10n & 80.48 & 41.95 & 73.48 & 75.77 & 73.99 & 0.2822 \\
+YOLO11n & 84.95 & 43.89 & 90.45 & 82.76 & 85.97 & 0.4302 \\
+YOLO12n & 85.36 & 44.37 & 83.43 & 80.38 & 81.16 & 0.2969 \\
+YOLO26n & 84.37 & 44.80 & 88.02 & 77.93 & 82.42 & 0.4841 \\
+DETR-R50 & 88.97 & 44.86 & \textbf{91.43} & 90.56 & 90.95 & 0.8421 \\
+Deformable DETR-R50 & \textbf{89.50} & 46.36 & 90.65 & \textbf{91.66} & \textbf{91.07} & 0.6114 \\
+Faster R-CNN (R50) & 88.59 & 40.20 & 89.79 & 86.68 & 88.14 & 0.6745 \\
+RT-DETR-R18 & 87.86 & \textbf{48.27} & 88.21 & 86.33 & 87.18 & 0.5917 \\
+\midrule
+SAMP-YOLO (ours) & -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{table*}[!t]
+\caption{Per-class detector AP (\%) on the BDFD9\_v3 test split. The top and bottom panels report AP@50 and AP@50:95, respectively. Bold indicates the best reported value per class and panel.}
+\label{tab:bdfd-class}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.03}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\toprule
+\multicolumn{10}{@{}l}{\textit{(a) AP@50}} \\
+Model & DropStitch & Hole & \shortstack[r]{Horizontal\\LineMark} & Knot & Oil Spot & Setup & Slub & \shortstack[r]{Vertical\\LineMark} & Yarn Dust \\
+\midrule
+Ground-truth instances & 14 & 15 & 15 & 15 & 14 & 15 & 15 & 33 & 26 \\
+\addlinespace[2pt]
+YOLOv8n & 92.08 & 84.36 & 92.50 & 64.16 & 88.90 & 99.57 & 92.61 & \textbf{84.95} & 65.58 \\
+YOLOv9t & \textbf{100.00} & 64.48 & 99.13 & 77.47 & 86.07 & 97.41 & \textbf{100.00} & 69.31 & 77.59 \\
+YOLOv10n & 94.95 & 75.76 & 80.34 & 65.63 & 86.75 & 96.37 & 84.55 & 68.53 & 71.44 \\
+YOLO11n & \textbf{100.00} & 70.21 & 93.07 & 53.73 & 92.08 & \textbf{100.00} & \textbf{100.00} & 76.25 & 79.21 \\
+YOLO12n & \textbf{100.00} & 76.01 & 93.32 & 62.53 & 87.12 & 99.57 & \textbf{100.00} & 79.49 & 70.16 \\
+YOLO26n & \textbf{100.00} & 71.93 & 83.10 & 79.66 & 95.66 & 98.37 & 85.05 & 75.17 & 70.37 \\
+DETR-R50 & \textbf{100.00} & 76.72 & \textbf{100.00} & 82.19 & \textbf{100.00} & \textbf{100.00} & \textbf{100.00} & 73.48 & 68.29 \\
+Deformable DETR-R50 & 98.60 & 83.43 & \textbf{100.00} & \textbf{82.96} & \textbf{100.00} & 99.57 & \textbf{100.00} & 67.61 & 73.31 \\
+Faster R-CNN (R50) & \textbf{100.00} & \textbf{93.07} & 90.89 & 81.50 & 99.47 & \textbf{100.00} & 87.79 & 65.42 & 79.16 \\
+RT-DETR-R18 & 92.18 & 84.02 & \textbf{100.00} & 68.99 & 99.47 & \textbf{100.00} & 83.37 & 78.75 & \textbf{83.91} \\
+\midrule
+SAMP-YOLO (ours) & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+\addlinespace[2pt]
+\midrule
+\multicolumn{10}{@{}l}{\textit{(b) AP@50:95}} \\
+Model & DropStitch & Hole & \shortstack[r]{Horizontal\\LineMark} & Knot & Oil Spot & Setup & Slub & \shortstack[r]{Vertical\\LineMark} & Yarn Dust \\
+\midrule
+YOLOv8n & 45.09 & 32.31 & 40.34 & 21.44 & 69.03 & 64.30 & 48.83 & \textbf{36.84} & 27.01 \\
+YOLOv9t & 54.74 & 26.29 & 46.08 & 25.26 & 72.83 & 58.51 & 47.04 & 29.93 & 34.06 \\
+YOLOv10n & \textbf{57.06} & 27.12 & 39.75 & 21.67 & 67.37 & 60.88 & 43.64 & 28.76 & 31.25 \\
+YOLO11n & 54.94 & 29.35 & 50.08 & 17.15 & 72.36 & 58.90 & 46.67 & 28.16 & 37.38 \\
+YOLO12n & 51.80 & 31.38 & 44.48 & 20.42 & 70.90 & 63.47 & 50.44 & 35.34 & 31.10 \\
+YOLO26n & 49.83 & 31.68 & 49.75 & \textbf{27.03} & 79.14 & 61.29 & 46.35 & 33.97 & 24.11 \\
+DETR-R50 & 55.31 & 21.93 & 53.77 & 24.68 & 89.98 & 55.89 & \textbf{52.28} & 32.76 & 17.10 \\
+Deformable DETR-R50 & 54.23 & 29.79 & 58.49 & 22.00 & 88.29 & \textbf{65.19} & 48.82 & 24.26 & 26.18 \\
+Faster R-CNN (R50) & 47.67 & 31.48 & 35.29 & 18.83 & 73.27 & 57.26 & 40.87 & 28.47 & 28.62 \\
+RT-DETR-R18 & 48.73 & \textbf{33.48} & \textbf{68.31} & 18.34 & \textbf{90.16} & 59.87 & 40.77 & 33.68 & \textbf{41.06} \\
+\midrule
+SAMP-YOLO (ours) & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+Among the evaluated baselines, Deformable DETR-R50 leads at IoU~0.50 with 89.50\% mAP@50. RT-DETR-R18 leads across the full IoU range with 48.27\% mAP@50:95. Table~\ref{tab:bdfd-class} shows that tighter box matching affects classes differently. For RT-DETR-R18, AP falls from 99.47\% at IoU~0.50 to 90.16\% across the ten thresholds for Oil Spot. The corresponding values for Knot are 68.99\% and 18.34\%. The dashes in both tables indicate the pending BDFD9\_v3 evaluation of SAMP-YOLO.
 
 \begin{figure*}[!t]
 \centering
@@ -344,7 +423,7 @@ The two seed-6 runs offer the closest comparison for adding MPU to an ISA backbo
 Table~\ref{tab:category-results} shows that the hole class has the lowest precision (81.6\%) and AP@50 (91.6\%) for SAMP-YOLO. Its AP@50:95 is 64.3\%, compared with 64.8\% for horizontal defects and 71.4\% for vertical defects. The test set contains 19 holes and 12 vertical defects, so these figures describe the observed test split and provide limited evidence about a general class ranking.
 
 \begin{table}[!htbp]
-\caption{SAMP-YOLO test results by class. P, R, and AP are in percent.}
+\caption{SAMP-YOLO test results by class on Pingwen. P, R, and AP are in percent.}
 \label{tab:category-results}
 \centering
 \footnotesize
