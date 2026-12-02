@@ -21,8 +21,8 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main() -> None:
-    args = parse_args()
+def collect_predictions(args: argparse.Namespace, overrides: dict | None = None) -> list[dict]:
+    """Collect the configured RT-DETRv2 validation predictions in COCO format."""
     sys.path.insert(0, str(args.repo))
     import torch
     from src.core import YAMLConfig
@@ -30,13 +30,19 @@ def main() -> None:
     from src.solver import TASKS
 
     dist_utils.setup_distributed(0, "builtin")
-    overrides = {"resume": str(args.checkpoint), "device": args.device}
+    overrides = {**(overrides or {}), "resume": str(args.checkpoint), "device": args.device}
     if args.ann_file:
-        overrides["val_dataloader"] = {"dataset": {"ann_file": str(args.ann_file)}}
+        overrides.setdefault("val_dataloader", {}).setdefault("dataset", {})["ann_file"] = str(args.ann_file)
     cfg = YAMLConfig(str(args.config), **overrides)
+    # The full evaluation checkpoint supplies the backbone weights.
+    for section in cfg.yaml_cfg.values():
+        if isinstance(section, dict) and section.get("pretrained") is True:
+            section["pretrained"] = False
     solver = TASKS[cfg.yaml_cfg["task"]](cfg)
     solver.eval()
     model = solver.ema.module if solver.ema else solver.model
+    model.eval()
+    solver.postprocessor.eval()
     records = []
     with torch.no_grad():
         for samples, targets in solver.val_dataloader:
@@ -46,21 +52,28 @@ def main() -> None:
             results = solver.postprocessor(outputs, sizes)
             for target, result in zip(targets, results):
                 image_id = int(target["image_id"].item())
-                for label, box, score in zip(result["labels"], result["boxes"], result["scores"]):
-                    score_value = float(score.item())
-                    if score_value < args.score_threshold:
+                labels = result["labels"].tolist()
+                boxes = result["boxes"].tolist()
+                scores = result["scores"].tolist()
+                for label, (x1, y1, x2, y2), score in zip(labels, boxes, scores):
+                    if score < args.score_threshold:
                         continue
-                    x1, y1, x2, y2 = [float(value) for value in box.cpu().tolist()]
                     records.append({
                         "image_id": image_id,
-                        "category_id": int(label.item()),
+                        "category_id": label,
                         "bbox": [x1, y1, x2 - x1, y2 - y1],
-                        "score": score_value,
+                        "score": score,
                     })
+    dist_utils.cleanup()
+    return records
+
+
+def main() -> None:
+    args = parse_args()
+    records = collect_predictions(args)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(records), encoding="utf-8")
     print(f"Saved {len(records)} predictions to {args.output}")
-    dist_utils.cleanup()
 
 
 if __name__ == "__main__":
