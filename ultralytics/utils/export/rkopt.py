@@ -13,6 +13,7 @@ from torch import nn
 
 from ultralytics.nn.modules import (
     BrightnessRankDetect,
+    C2fRibbonAttention,
     ContentAwareUpsample,
     ContentAwareUpsampleLite,
     Detect,
@@ -100,6 +101,9 @@ def export_rkopt_onnx(
     if output.suffix.lower() != ".onnx":
         raise ValueError("output must end with .onnx.")
     prepared = prepare_rkopt_model(model, cafr_mode=cafr_mode)
+    for module in prepared.modules():
+        if isinstance(module, C2fRibbonAttention):
+            module._rkopt_fixed_shape = True
     image = torch.zeros(1, 3, *imgsz)
     with torch.no_grad():
         predictions = prepared(image)

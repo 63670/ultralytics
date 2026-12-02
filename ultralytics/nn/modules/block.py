@@ -471,6 +471,8 @@ class C2fStateContext(C2f):
 class C2fRibbonAttention(C2f):
     """Apply position-preserving attention in interleaved horizontal and vertical ribbons."""
 
+    _rkopt_fixed_shape = False
+
     def __init__(
         self, c1: int, c2: int, n: int = 1, shortcut: bool = False, head_dim: int = 8, band: int = 2, step: int = 8
     ):
@@ -493,21 +495,31 @@ class C2fRibbonAttention(C2f):
         band, step, dim = self.band, self.step, self.head_dim
         bands, columns = (height + band - 1) // band, (width + step - 1) // step
         padded_height, padded_width = bands * band, columns * step
-        padded = F.pad(
-            torch.cat((qkv, torch.ones_like(qkv[:, :1])), dim=1), (0, padded_width - width, 0, padded_height - height)
-        )
-        channels += 1  # Last channel marks valid keys.
+        # With no padding, every key is valid. Avoid exporting the redundant boolean mask to RKNN.
+        unpadded = self._rkopt_fixed_shape and bool(padded_height == height and padded_width == width)
+        if unpadded:
+            padded = qkv
+        else:
+            padded = F.pad(
+                torch.cat((qkv, torch.ones_like(qkv[:, :1])), dim=1), (0, padded_width - width, 0, padded_height - height)
+            )
+            channels = channels + 1  # Last channel marks valid keys.
         # Move horizontal phase before the sampled columns, then group adjacent rows per phase.
         grouped = padded.transpose(1, 2).reshape(batch * padded_height, channels, columns, step)
         grouped = grouped.permute(0, 3, 2, 1).reshape(batch * bands, band, step, columns * channels)
         grouped = grouped.transpose(1, 2).reshape(batch * bands * step, band * columns, channels)
-        query, key, value, valid = grouped.split((dim, dim, dim, 1), dim=-1)
+        if unpadded:
+            query, key, value = grouped.split(dim, dim=-1)
+        else:
+            query, key, value, valid = grouped.split((dim, dim, dim, 1), dim=-1)
         scores = torch.bmm(query, key.transpose(1, 2)) * self.scale
-        scores = scores.masked_fill(~valid.transpose(1, 2).bool(), torch.finfo(scores.dtype).min)
+        if not unpadded:
+            scores = scores.masked_fill(~valid.transpose(1, 2).bool(), torch.finfo(scores.dtype).min)
         context = torch.bmm(scores.softmax(dim=-1), value)
         context = context.reshape(batch * bands, step, band, columns * dim).transpose(1, 2)
         context = context.reshape(batch * padded_height, step, columns, dim).permute(0, 3, 2, 1)
-        return context.reshape(batch, padded_height, dim, padded_width).transpose(1, 2)[..., :height, :width]
+        context = context.reshape(batch, padded_height, dim, padded_width).transpose(1, 2)
+        return context if unpadded else context[..., :height, :width]
 
     def _add_context(self, x: torch.Tensor) -> torch.Tensor:
         projected = self.qkv(x)

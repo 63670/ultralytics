@@ -15,7 +15,7 @@ import torch
 from tools.export_rkopt_onnx import main as export_main
 from ultralytics import YOLO
 from ultralytics.engine.exporter import Exporter
-from ultralytics.nn.modules import C2fDirectional, ContentAwareUpsample, Detect
+from ultralytics.nn.modules import C2fDirectional, C2fRibbonAttention, ContentAwareUpsample, Detect
 from ultralytics.nn.tasks import DetectionModel
 from ultralytics.utils.export.rkopt import (
     ContentAwareUpsample4D,
@@ -100,6 +100,32 @@ class RKOptTests(unittest.TestCase):
                 None, {"images": image.numpy()}
             )[0]
             np.testing.assert_allclose(actual, expected, atol=1e-4, rtol=1e-4)
+
+    def test_ribbon_export_removes_only_redundant_padding_masks(self):
+        config = CONFIGS / "yolov8n-fabric-ribbon-cell-detail.yaml"
+        model = DetectionModel(str(config), verbose=False).eval()
+        ribbons = [module for module in model.modules() if isinstance(module, C2fRibbonAttention)]
+        self.assertEqual(len(ribbons), 2)
+        for module in ribbons:
+            torch.nn.init.normal_(module.project.weight, std=0.05)
+
+        reference = prepare_rkopt_model(model)
+        with tempfile.TemporaryDirectory() as directory:
+            for height, width, needs_mask in ((640, 640, False), (128, 160, True)):
+                with self.subTest(size=(height, width)):
+                    image = torch.rand(1, 3, height, width)
+                    with torch.no_grad():
+                        expected = reference(image)
+                    output = Path(directory) / f"ribbon-{height}x{width}.onnx"
+                    export_rkopt_onnx(model, output, imgsz=(height, width))
+                    self.assertFalse(any(module._rkopt_fixed_shape for module in ribbons))
+                    graph = onnx.load(str(output)).graph
+                    self.assertEqual(any(node.op_type == "Not" for node in graph.node), needs_mask)
+                    actual = ort.InferenceSession(str(output), providers=["CPUExecutionProvider"]).run(
+                        None, {"images": image.numpy()}
+                    )
+                    for reference_tensor, actual_tensor in zip(expected, actual):
+                        np.testing.assert_allclose(actual_tensor, reference_tensor.numpy(), atol=2e-5, rtol=1e-4)
 
     def test_cli_loads_custom_checkpoint_and_writes_640_contract(self):
         with tempfile.TemporaryDirectory() as directory:

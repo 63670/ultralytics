@@ -153,6 +153,37 @@ cat eval_results/comparison.csv
 git show b3a58b41b:paper/eval_results_pr/comparison.csv
 ```
 
+## 6. 排查 ISU-YOLO 的 `Not` 算子错误
+
+如果评估器已经打印 9 个输出，但 `rknn_run` 在 `/model.4/Not` 报 `fallback cpu failed`，故障发生在 RKNN 图执行阶段。`Not` 来自 P3 的 ISA 注意力填充掩码。固定 640×640 输入时，P3 和 P4 的特征图分别为 80×80 和 40×40，两个方向都满足条带分组的尺寸要求，RKOPT 导出会省去全有效的掩码。
+
+复用原训练权重，重新导出 ONNX 并检查算子：
+
+```bash
+conda activate tkz-yolo
+cd /home/tkz/code/github/ultralytics
+DATA=/home/tkz/datasets/pingwen_yolo
+OUT="$PWD/exports/rk3566_eval"
+
+python tools/export_rkopt_onnx.py \
+  --weights runs/detect/jiot-ribbon-attention/cell-detail-upsample/6/weights/best.pt \
+  --output "$OUT/isu-yolo-rkopt.onnx" --imgsz 640 --opset 12
+
+python -c 'import onnx, sys; g = onnx.load(sys.argv[1]).graph; print("Outputs:", len(g.output)); print("Not nodes:", [n.name for n in g.node if n.op_type == "Not"])' \
+  "$OUT/isu-yolo-rkopt.onnx"
+```
+
+应看到 `Outputs: 9` 和 `Not nodes: []`。用第 2 节的相同流程转换，模型循环改为 `for name in ("isu-yolo-rkopt",):`，复用训练图片校准清单。将新生成的 `isu-yolo-rkopt.rknn` 放到板端评估目录，在现有 `~/yolov8/cpp` 布局下执行：
+
+```bash
+./rknn_yolov8_eval \
+  --models isu-yolo-rkopt.rknn --images ../images/test --labels ../labels/test \
+  --names row,col,hole --preprocess ultralytics \
+  --conf 0.001 --nms 0.7 --max-det 16 --output eval_results_isu_rkopt
+```
+
+如果新模型仍然失败，用同一评估器和环境运行已验证可用的模型作为对照。记录新日志中第一个失败的算子、服务器 `python -m pip show rknn-toolkit2` 的版本和板端 `ldd ./rknn_yolov8_eval | grep -F librknnrt` 的实际运行库路径。
+
 | 模型 | P | R | mAP@50 | mAP@50:95 |
 | --- | ---: | ---: | ---: | ---: |
 | MCGI-YOLO | 97.599% | 93.001% | 96.685% | 64.020% |
