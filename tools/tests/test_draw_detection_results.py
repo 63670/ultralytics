@@ -1,6 +1,7 @@
 """Verify full-dataset PNG-only drawing and one-time baseline reuse."""
 
 import contextlib
+import importlib.util
 import io
 import json
 import tempfile
@@ -10,7 +11,8 @@ from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from tools.draw_detection_results import main
+from tools.evaluate_detection_metrics import draw_main as main
+from tools.evaluate_detection_metrics import main as evaluate
 from tools.export_detection_comparison import draw
 
 
@@ -43,7 +45,7 @@ class DrawDetectionResultsTests(unittest.TestCase):
         records = [{"class_id": 0, "xyxy": [15, 25, 65, 55], "score": 0.8}]
         predictor = Mock(return_value=records)
         with contextlib.redirect_stdout(io.StringIO()):
-            with patch("tools.draw_detection_results.build_ultralytics_predictor", return_value=(predictor, ["defect"])):
+            with patch("tools.evaluate_detection_metrics.build_ultralytics_predictor", return_value=(predictor, ["defect"])):
                 self.assertEqual(main(["--weights", str(weights), *self.common]), 0)
         output = weights.parent.parent / "detection-results"
         rendered = sorted(path for path in output.rglob("*") if path.is_file())
@@ -70,7 +72,7 @@ class DrawDetectionResultsTests(unittest.TestCase):
         args = ["--baselines", "--manifest", str(manifest), "--output", str(output), *self.common]
         predictor = Mock(return_value=[])
         with contextlib.redirect_stdout(io.StringIO()):
-            with patch("tools.draw_detection_results.build_predictor", return_value=(predictor, "mock")) as build:
+            with patch("tools.evaluate_detection_metrics.build_predictor", return_value=(predictor, "mock")) as build:
                 self.assertEqual(main(args), 0)
                 self.assertEqual(main(args), 0)
                 build.assert_called_once()
@@ -97,7 +99,7 @@ class DrawDetectionResultsTests(unittest.TestCase):
         }), encoding="utf-8")
         output = self.root / "results"
         with contextlib.redirect_stdout(io.StringIO()):
-            with patch("tools.draw_detection_results.subprocess.run", return_value=Mock(returncode=0)) as run:
+            with patch("tools.evaluate_detection_metrics.subprocess.run", return_value=Mock(returncode=0)) as run:
                 self.assertEqual(main([
                     "--baselines", "--gt", "--manifest", str(manifest), "--output", str(output),
                     "--backend-env", "mmdet=mmdet", "--backend-env", "rtdetrv2=rtdetr", "--overwrite",
@@ -118,7 +120,7 @@ class DrawDetectionResultsTests(unittest.TestCase):
         output = self.root / "results"
         args = ["--gt", "--output", str(output), "--manifest", str(self.root / "unused.json"), *self.common]
         with contextlib.redirect_stdout(io.StringIO()):
-            with patch("tools.draw_detection_results.draw", wraps=draw) as renderer:
+            with patch("tools.evaluate_detection_metrics.draw", wraps=draw) as renderer:
                 self.assertEqual(main(args), 0)
                 self.assertEqual(main(args), 0)
         self.assertEqual(renderer.call_count, 3)
@@ -142,3 +144,54 @@ class DrawDetectionResultsTests(unittest.TestCase):
             self.assertEqual(main(["--gt", "--output", str(output), *self.common]), 1)
         self.assertIn(repr(str(label)), errors.getvalue())
         self.assertFalse((output / "GT" / "train" / "nested" / "one.jpg.png").exists())
+
+    def test_draw_mode_accepts_split_first_layout(self):
+        dataset = self.root / "split-first"
+        images = dataset / "valid" / "images"
+        labels = dataset / "valid" / "labels"
+        images.mkdir(parents=True)
+        labels.mkdir(parents=True)
+        Image.new("RGB", (120, 80), "white").save(images / "one.jpg")
+        (labels / "one.txt").write_text("", encoding="utf-8")
+        (dataset / "data.yaml").write_text("names: [defect]\n", encoding="utf-8")
+        output = self.root / "split-first-draw"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(evaluate(["draw", "--gt", "--dataset", str(dataset),
+                                       "--output", str(output), "--splits", "val"]), 0)
+        self.assertTrue((output / "GT" / "val" / "one.jpg.png").is_file())
+
+    @unittest.skipUnless(importlib.util.find_spec("pycocotools"), "COCO evaluation dependency is missing")
+    def test_metrics_and_drawing_share_predictions_and_keep_separate_thresholds(self):
+        annotation = self.root / "test.json"
+        annotation.write_text(json.dumps({
+            "images": [
+                {"id": 1, "file_name": "images/test/nested/one.jpg", "width": 120, "height": 80},
+                {"id": 2, "file_name": "images/val/nested/one.jpg", "width": 120, "height": 80},
+            ],
+            "categories": [{"id": 3, "name": "defect"}],
+            "annotations": [{"id": 1, "image_id": 1, "category_id": 3, "bbox": [20, 30, 50, 25],
+                             "area": 1250, "iscrowd": 0}],
+        }), encoding="utf-8")
+        weights = self.root / "best.pt"
+        weights.touch()
+        predictor = Mock(side_effect=[
+            [{"class_id": 0, "xyxy": [20, 30, 70, 55], "score": 0.1}], [],
+        ])
+        output = self.root / "overlays"
+        metrics = self.root / "metrics.tsv"
+        with contextlib.redirect_stdout(io.StringIO()):
+            with patch("tools.evaluate_detection_metrics.build_predictor", return_value=(predictor, "mock")):
+                self.assertEqual(evaluate([
+                    "--backend", "ultralytics", "--checkpoint", str(weights), "--ann-file", str(annotation),
+                    "--img-folder", str(self.dataset), "--device", "cpu", "--output", str(metrics),
+                    "--draw-dir", str(output), "--gt",
+                ]), 0)
+        self.assertEqual(predictor.call_count, 2)
+        self.assertEqual(metrics.read_text(encoding="utf-8").splitlines()[1].split("\t")[3:7], ["100.00"] * 4)
+        self.assertEqual(len(list(output.rglob("*.png"))), 4)
+        self.assertEqual(len([path for path in output.rglob("*") if path.is_file()]), 4)
+        relative = Path("images/test/nested/one.jpg.png")
+        with Image.open(output / "predictions" / relative) as image, Image.open(output / "GT" / relative) as gt:
+            self.assertEqual(image.size, gt.size)
+            self.assertEqual(image.getpixel((20, 55)), (255, 255, 255))
+            self.assertEqual(gt.getpixel((20, 55)), (255, 68, 68))

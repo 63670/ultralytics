@@ -1,11 +1,35 @@
-# 论文检测对比图：GT 和全部模型
+# 检测指标与结果图
 
-## 日常出图
+## 同时计算指标和绘图
 
-`tools/draw_detection_results.py` 默认遍历 `images/train`、`images/val` 和 `images/test`，每张图只输出一张原分辨率的带框 PNG。将下面示例的权重路径换成自己模型的 `best.pt`，脚本会从权重读取类别名。
+统一入口为 `tools/evaluate_detection_metrics.py`。传入 COCO 标注和模型权重，或传入相同划分的现有 COCO 预测 JSON。加 `--draw-dir` 时使用计算指标的同一批预测绘制带框 PNG。加 `--gt` 时同时绘制标注。图像根目录须与 COCO 标注的 `file_name` 对应。
 
 ```bash
-python tools/draw_detection_results.py --weights runs/detect/jiot-ribbon-attention/backbone-p3-p4/0/weights/best.pt
+conda activate rtdetr
+cd ~/code/github/ultralytics
+
+RT="$HOME/code/github/RT-DETR/rtdetrv2_pytorch"
+DATA="$HOME/datasets/BDFD9_v3"
+RUN="$RT/output/rtdetrv2_r18vd_bdfd9_v3_seed0"
+
+CUDA_VISIBLE_DEVICES=0 python tools/evaluate_detection_metrics.py \
+  --backend rtdetrv2 --repo "$RT" \
+  --config "$RT/configs/rtdetrv2/rtdetrv2_r18vd_pingwen.yml" \
+  --checkpoint "$RUN/best.pth" --device 0 \
+  --img-folder "$DATA" --ann-file "$DATA/annotations_rtdetr/instances_test2017.json" \
+  --output "$RUN/test/metrics.tsv" --draw-dir "$RUN/test/overlays" --gt
+```
+
+指标写入 `metrics.tsv`，原尺寸 PNG 写入 `overlays/predictions/` 和 `overlays/GT/`。预测框标注类别及置信度。可用 `--draw-conf` 或 `--draw-max-det` 修改显示阈值和最大框数，默认 0.25 和 16。P/R 使用 `--confidence` 指定的阈值，或默认采用宏平均 F1 最大的阈值。AP 使用同次推理得到的候选框，显示设置仅作用于 PNG。
+
+原生模型支持 `--backend ultralytics`、`mmdet`、`rtdetrv2`。已有 COCO 预测文件时，将模型相关参数换为 `--predictions /path/to/predictions.json`。
+
+## 只绘图
+
+`tools/evaluate_detection_metrics.py draw` 默认遍历训练、验证和测试集。两种 YOLO 图像目录布局均可用，包括 `images/train` 和 `train/images` 风格。可传 `--splits test` 只画测试集。每张图只输出一张原分辨率的带框 PNG。将下面示例的权重路径换成自己模型的 `best.pt`，脚本会从权重读取类别名。
+
+```bash
+python tools/evaluate_detection_metrics.py draw --weights runs/detect/jiot-ribbon-attention/backbone-p3-p4/0/weights/best.pt
 ```
 
 标准训练权重的结果放在对应实验的 `detection-results/{train,val,test}/`。可用 `--output` 指定其他路径。
@@ -13,13 +37,13 @@ python tools/draw_detection_results.py --weights runs/detect/jiot-ribbon-attenti
 标注框用 `--gt` 绘制，读取数据集的 `data.yaml` 类别和 `labels/{train,val,test}/`，输出 `runs/detection-baselines/GT/{train,val,test}/`。空标注文件对应无缺陷图，缺失标注文件会报错。
 
 ```bash
-python tools/draw_detection_results.py --gt
+python tools/evaluate_detection_metrics.py draw --gt
 ```
 
 公开基线复用仓库中的权重清单，结果放在 `runs/detection-baselines/<模型名>/{train,val,test}/`。在 YOLO 环境中运行下方命令，各框架环境名可按服务器配置调整。
 
 ```bash
-python tools/draw_detection_results.py --baselines --gt \
+python tools/evaluate_detection_metrics.py draw --baselines --gt \
   --backend-env mmdet=mmdet --backend-env rtdetrv2=rtdetr
 ```
 
@@ -27,7 +51,7 @@ python tools/draw_detection_results.py --baselines --gt \
 
 ## 标注与预测并排出图
 
-`tools/export_detection_comparison.py` 对同一批原图导出 GT 和预测框。所有列使用相同的类别颜色、线宽、字体，并保存原图分辨率 PNG 和坐标 JSON。标签使用与检测框同色的背景和无描边的白色文字。无检出也保存图片。此脚本不生成热力图，不修改论文原有图片，也不重新训练模型。
+`tools/evaluate_detection_metrics.py compare` 对同一批原图导出 GT 和预测框。所有列使用相同的类别颜色、线宽、字体，并保存原图分辨率 PNG 和坐标 JSON。标签使用与检测框同色的背景和无描边的白色文字。无检出也保存图片。此脚本不生成热力图，不修改论文原有图片，也不重新训练模型。
 
 ## 权重清单
 
@@ -54,10 +78,10 @@ conda activate tkz-yolo
 cd /home/tkz/code/github/ultralytics
 export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
 
-python tools/export_detection_comparison.py --backend gt \
+python tools/evaluate_detection_metrics.py compare --backend gt \
   --output /home/tkz/code/github/ultralytics/runs/detection_comparison
 
-python tools/export_detection_comparison.py --backend ultralytics --device 0 \
+python tools/evaluate_detection_metrics.py compare --backend ultralytics --device 0 \
   --output /home/tkz/code/github/ultralytics/runs/detection_comparison
 ```
 
@@ -67,7 +91,7 @@ python tools/export_detection_comparison.py --backend ultralytics --device 0 \
 conda activate mmdet
 cd /home/tkz/code/github/mmdetection
 
-python /home/tkz/code/github/ultralytics/tools/export_detection_comparison.py \
+python /home/tkz/code/github/ultralytics/tools/evaluate_detection_metrics.py compare \
   --backend mmdet --device 0 \
   --output /home/tkz/code/github/ultralytics/runs/detection_comparison
 ```
@@ -77,7 +101,7 @@ python /home/tkz/code/github/ultralytics/tools/export_detection_comparison.py \
 ```bash
 cd /home/tkz/code/github/RT-DETR/rtdetrv2_pytorch
 
-python /home/tkz/code/github/ultralytics/tools/export_detection_comparison.py \
+python /home/tkz/code/github/ultralytics/tools/evaluate_detection_metrics.py compare \
   --backend rtdetrv2 --device 0 \
   --output /home/tkz/code/github/ultralytics/runs/detection_comparison
 ```
@@ -88,14 +112,14 @@ python /home/tkz/code/github/ultralytics/tools/export_detection_comparison.py \
 conda activate tkz-yolo
 cd /home/tkz/code/github/ultralytics
 
-python tools/export_detection_comparison.py --backend compose \
+python tools/evaluate_detection_metrics.py compare --backend compose \
   --output /home/tkz/code/github/ultralytics/runs/detection_comparison
 ```
 
 若论文只展示部分模型，可指定列顺序并提高每个面板宽度：
 
 ```bash
-python tools/export_detection_comparison.py --backend compose --splits test \
+python tools/evaluate_detection_metrics.py compare --backend compose --splits test \
   --models GT YOLOv8n YOLO11n YOLO26n RT-DETR-R18 Faster-R-CNN-R50 PAGI-YOLO \
   --panel-width 1280 \
   --output /home/tkz/code/github/ultralytics/runs/detection_comparison

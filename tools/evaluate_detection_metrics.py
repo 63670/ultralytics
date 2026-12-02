@@ -1,32 +1,60 @@
 #!/usr/bin/env python3
-"""Report COCO box AP and macro precision/recall for a detector on a chosen split."""
+"""Evaluate detector metrics and draw prediction or ground-truth PNGs."""
 from __future__ import annotations
 
 import argparse
 import csv
 import json
+import os
+import subprocess
 import sys
 from collections import defaultdict
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+from tempfile import NamedTemporaryFile
 
 import numpy as np
+import yaml
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
+
+from tools.export_detection_comparison import build_predictor, build_ultralytics_predictor, draw, files, gt_boxes  # noqa: E402
+
+SPLITS = ("train", "val", "test")
+BACKENDS = ("ultralytics", "mmdet", "rtdetrv2")
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__)
+def parse_args(argv=None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Use 'draw --help' for PNG-only, all-split drawing or 'compare --help' for side-by-side exports.",
+    )
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--checkpoint", type=Path, help="Weight file for native inference.")
     inputs.add_argument("--predictions", type=Path, help="Existing COCO detection-results JSON.")
     parser.add_argument("--ann-file", type=Path, required=True, help="COCO ground truth for the split to evaluate.")
     parser.add_argument("--output", type=Path, required=True, help="Path for the metrics TSV.")
-    parser.add_argument("--backend", choices=("rtdetrv2", "ultralytics", "mmdet"), default="rtdetrv2")
+    parser.add_argument("--backend", choices=BACKENDS, default="rtdetrv2")
     parser.add_argument("--config", type=Path, help="Model config for RT-DETRv2 or MMDetection.")
     parser.add_argument("--repo", type=Path, help="RT-DETRv2 PyTorch checkout.")
     parser.add_argument("--img-folder", type=Path, help="Root of the image paths listed in the COCO ground truth.")
     parser.add_argument("--device", default="0", help="Visible CUDA device index or cpu (default: 0).")
     parser.add_argument("--imgsz", type=int, default=640, help="Input size for Ultralytics (default: 640).")
     parser.add_argument("--confidence", type=float, help="Fixed P/R threshold; default selects the best macro-F1.")
-    args = parser.parse_args()
+    parser.add_argument("--draw-dir", type=Path, help="Also save boxed images to this directory.")
+    parser.add_argument("--gt", action="store_true", help="Also render ground truth when using --draw-dir.")
+    parser.add_argument("--draw-conf", type=float, default=0.25, help="Display threshold (default: 0.25).")
+    parser.add_argument("--draw-max-det", type=int, default=16, help="Maximum boxes drawn per image (default: 16).")
+    args = parser.parse_args(argv)
+    if args.gt and args.draw_dir is None:
+        parser.error("--gt requires --draw-dir in evaluation mode.")
+    if args.draw_dir:
+        if args.img_folder is None or not args.img_folder.is_dir():
+            parser.error("--draw-dir requires an existing --img-folder.")
+        if not 0 <= args.draw_conf <= 1 or args.draw_max_det < 1:
+            parser.error("--draw-conf must be in [0, 1] and --draw-max-det must be positive.")
     if args.confidence is not None and not 0 <= args.confidence <= 1:
         parser.error("--confidence must be in [0, 1].")
     if args.imgsz < 1 or (args.device != "cpu" and not args.device.isdecimal()):
@@ -48,7 +76,7 @@ def parse_args() -> argparse.Namespace:
 def native_predictions(args: argparse.Namespace, ground_truth) -> list[dict]:
     category_ids = sorted(ground_truth.cats)
     if args.backend == "rtdetrv2":
-        from export_rtdetr_predictions import collect_predictions
+        from tools.export_rtdetr_predictions import collect_predictions
 
         if category_ids != list(range(len(category_ids))):
             raise ValueError("For native RT-DETRv2 inference, use custom COCO annotations with IDs 0 to K-1.")
@@ -62,10 +90,7 @@ def native_predictions(args: argparse.Namespace, ground_truth) -> list[dict]:
             "output_dir": str(args.output.parent.resolve()),
         })
 
-    from export_detection_comparison import build_predictor
-
     # Use the repository's existing native decoding and name-to-class mapping.
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     args.conf, args.iou, args.max_det = 0.001, 0.7, 100
     names = [ground_truth.cats[category_id]["name"] for category_id in category_ids]
     predict, _ = build_predictor({
@@ -185,8 +210,8 @@ def report(evaluator, ground_truth, confidence: float | None) -> list[list[str]]
     return rows
 
 
-def main() -> None:
-    args = parse_args()
+def evaluate_main(argv) -> int:
+    args = parse_args(argv)
     from pycocotools.coco import COCO
 
     ground_truth = COCO(str(args.ann_file))
@@ -203,7 +228,268 @@ def main() -> None:
     with args.output.open("w", encoding="utf-8", newline="") as output:
         csv.writer(output, delimiter="\t", lineterminator="\n").writerows(rows)
     print(f"Saved metrics to {args.output}")
+    if args.draw_dir:
+        draw_coco(ground_truth, predictions, args)
+    return 0
+
+
+def split_folders(dataset: Path, split: str) -> tuple[Path, Path]:
+    """Find the matching image and label folders for either YOLO dataset layout."""
+    for directory in ("val", "valid") if split == "val" else (split,):
+        images = dataset / "images" / directory
+        if images.is_dir():
+            return images, dataset / "labels" / directory
+        images = dataset / directory / "images"
+        if images.is_dir():
+            return images, dataset / directory / "labels"
+    raise FileNotFoundError(f"No image folder for {split!r} in {dataset}")
+
+
+def image_jobs(dataset: Path, output: Path, splits=SPLITS) -> list[tuple[Path, Path]]:
+    """Keep the split, nested path, and original suffix to avoid filename collisions."""
+    jobs = []
+    for split in splits:
+        root, _ = split_folders(dataset, split)
+        for source in files(root):
+            relative = source.relative_to(root)
+            jobs.append((source, output / split / relative.parent / f"{relative.name}.png"))
+    return jobs
+
+
+def draw_images(jobs, read_records, names, args):
+    """Commit each PNG atomically so an interrupted baseline run can be resumed."""
+    for source, destination in jobs:
+        with Image.open(source) as image:
+            records = read_records(source, image.size)
+            result = draw(image.convert("RGB"), records, names, args)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        temp_path = None
+        try:
+            with NamedTemporaryFile(dir=destination.parent, prefix=".draw-", delete=False) as tmp:
+                temp_path = Path(tmp.name)
+                result.save(tmp, format="PNG")
+            temp_path.replace(destination)
+        finally:
+            if temp_path is not None:
+                temp_path.unlink(missing_ok=True)
+
+
+def draw_coco(ground_truth, predictions, args):
+    """Draw original-resolution overlays from the exact detections used for AP."""
+    category_ids = sorted(ground_truth.cats)
+    class_index = {category: index for index, category in enumerate(category_ids)}
+    names = [ground_truth.cats[category]["name"] for category in category_ids]
+
+    def render_record(row, score=None):
+        x, y, width, height = row["bbox"]
+        return {"class_id": class_index[row["category_id"]],
+                "xyxy": [x, y, x + width, y + height], "score": score}
+
+    detections = defaultdict(list)
+    for row in predictions:
+        if row["score"] >= args.draw_conf:
+            detections[row["image_id"]].append(render_record(row, row["score"]))
+
+    image_ids = {}
+    for image_id, image in ground_truth.imgs.items():
+        name = image["file_name"]
+        relative = Path(name.replace("\\", "/"))
+        if relative.is_absolute() or PureWindowsPath(name).drive or ".." in relative.parts or not relative.name:
+            raise ValueError(f"Expected an image path relative to --img-folder: {name}")
+        if relative in image_ids:
+            raise ValueError(f"Duplicate image path in COCO ground truth: {name}")
+        image_ids[relative] = image_id
+
+    def jobs(directory):
+        return [(args.img_folder / relative, args.draw_dir / directory / relative.with_name(relative.name + ".png"))
+                for relative in image_ids]
+
+    def read_predictions(source, _size):
+        image_id = image_ids[source.relative_to(args.img_folder)]
+        return sorted(detections[image_id], key=lambda row: row["score"], reverse=True)[:args.draw_max_det]
+
+    def read_labels(source, _size):
+        image_id = image_ids[source.relative_to(args.img_folder)]
+        return [render_record(row) for row in ground_truth.imgToAnns.get(image_id, [])]
+
+    style = argparse.Namespace(line_width=3, font_size=22, hide_labels=False, show_conf=True)
+    draw_images(jobs("predictions"), read_predictions, names, style)
+    if args.gt:
+        draw_images(jobs("GT"), read_labels, names, style)
+    print(f"Saved detection overlays for {len(image_ids)} images to {args.draw_dir}", flush=True)
+
+
+def own_output(weights: Path) -> Path:
+    """Place results beside the training run or use the checkpoint stem for standalone files."""
+    if weights.parent.name == "weights" and weights.stem == "best":
+        return weights.parent.parent / "detection-results"
+    return weights.with_name(f"{weights.stem}-detections")
+
+
+def draw_ground_truth(args):
+    output = args.output / "GT"
+    jobs = image_jobs(args.dataset, output, args.splits)
+    pending = jobs if args.overwrite else [(src, dest) for src, dest in jobs if not dest.is_file()]
+    if pending:
+        data_file = args.dataset / "data.yaml"
+        data = yaml.safe_load(data_file.read_text(encoding="utf-8-sig"))
+        names = data.get("names") if isinstance(data, dict) else None
+        if isinstance(names, dict):
+            names = {int(key): value for key, value in names.items()}
+            if set(names) != set(range(len(names))):
+                raise ValueError(f"Expected consecutive class IDs in {data_file}")
+            names = [names[index] for index in range(len(names))]
+        if not isinstance(names, list) or not names or not all(isinstance(name, str) for name in names):
+            raise ValueError(f"Expected class names in {data_file}")
+
+        folders = [split_folders(args.dataset, split) for split in args.splits]
+
+        def read_labels(source, size):
+            for images, labels in folders:
+                if source.is_relative_to(images):
+                    return gt_boxes(labels / source.relative_to(images).with_suffix(".txt"), size, names)
+            raise ValueError(f"Image is outside the selected splits: {source}")
+
+        print(f"GT: drawing {len(pending)} images", flush=True)
+        draw_images(pending, read_labels, names, args)
+    print(f"GT: {len(jobs)} images in {output}", flush=True)
+
+
+def draw_baseline(spec, names, args):
+    output = args.output / spec["name"]
+    jobs = image_jobs(args.dataset, output, args.splits)
+    pending = jobs if args.overwrite else [(src, dest) for src, dest in jobs if not dest.is_file()]
+    if pending:
+        for key in ("weights", "config"):
+            if key in spec and not Path(spec[key]).is_file():
+                raise FileNotFoundError(f"{key}: {spec[key]}")
+        print(f"{spec['name']}: drawing {len(pending)} images", flush=True)
+        predictor, _ = build_predictor(spec, names, args)
+        draw_images(pending, lambda source, _size: predictor(source), names, args)
+    print(f"{spec['name']}: {len(jobs)} images in {output}", flush=True)
+
+
+def draw_in_environment(backend, environment, args):
+    command = [
+        os.environ.get("CONDA_EXE") or "conda", "run", "--no-capture-output", "-n", environment, "python",
+        str(Path(__file__).resolve()), "draw", "--baselines", "--backend", backend,
+        "--dataset", str(args.dataset), "--output", str(args.output), "--manifest", str(args.manifest),
+        "--device", args.device, "--imgsz", str(args.imgsz), "--conf", str(args.conf),
+        "--iou", str(args.iou), "--max-det", str(args.max_det),
+        "--splits", *args.splits,
+    ]
+    if args.overwrite:
+        command.append("--overwrite")
+    return subprocess.run(command, check=False).returncode
+
+
+def run_baselines(args, environments, parser):
+    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    specs = [spec for spec in manifest["models"] if spec.get("baseline", True)]
+    if args.backend:
+        specs = [spec for spec in specs if spec["backend"] == args.backend]
+    names = [spec["name"] for spec in specs]
+    if not specs or len(set(names)) != len(names) or any(Path(n).name != n or n.lower() in {".", "..", "gt"} for n in names):
+        parser.error("Expected at least one baseline with a unique model directory name other than GT.")
+    if any(spec["backend"] not in BACKENDS for spec in specs):
+        parser.error("A baseline uses an unsupported backend.")
+
+    failed = []
+    for backend in BACKENDS:
+        group = [spec for spec in specs if spec["backend"] == backend]
+        if not group:
+            continue
+        if backend in environments:
+            try:
+                if draw_in_environment(backend, environments[backend], args):
+                    failed.append(backend)
+            except OSError as exc:
+                print(f"{backend}: {exc}", file=sys.stderr)
+                failed.append(backend)
+            continue
+        for spec in group:
+            try:
+                draw_baseline(spec, manifest["classes"], args)
+            except (ImportError, OSError, RuntimeError, ValueError) as exc:
+                print(f"{spec['name']}: {exc}", file=sys.stderr)
+                failed.append(spec["name"])
+    return failed
+
+
+def draw_main(argv=None):
+    parser = argparse.ArgumentParser(description="Draw PNGs for YOLO weights, public baselines, or ground truth.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--weights", type=Path, help="Draw all train/val/test images using this local YOLO .pt file.")
+    mode.add_argument("--baselines", action="store_true", help="Draw the public baseline models, reusing completed PNGs.")
+    parser.add_argument("--gt", action="store_true", help="Draw ground-truth labels. Can be combined with --baselines.")
+    parser.add_argument("--dataset", type=Path, default=Path("/home/tkz/datasets/pingwen_yolo"))
+    parser.add_argument("--splits", nargs="+", choices=SPLITS, default=SPLITS)
+    parser.add_argument("--output", type=Path, help="Destination for the rendered PNGs.")
+    parser.add_argument("--device", default="0", help="CUDA index or cpu.")
+    parser.add_argument("--imgsz", type=int, default=640)
+    parser.add_argument("--conf", type=float, default=0.25)
+    parser.add_argument("--iou", type=float, default=0.7)
+    parser.add_argument("--max-det", type=int, default=16)
+    parser.add_argument("--manifest", type=Path, default=Path(__file__).with_name("detection_comparison_models.json"))
+    parser.add_argument("--backend", choices=BACKENDS, help="Limit baseline drawing to this framework.")
+    parser.add_argument("--backend-env", action="append", default=[], metavar="BACKEND=ENV",
+                        help="Run a baseline framework in this Conda environment. Repeat as needed.")
+    parser.add_argument("--overwrite", action="store_true", help="Redraw existing baseline or ground-truth PNGs.")
+    parser.set_defaults(line_width=3, font_size=22, hide_labels=False, show_conf=True)
+    args = parser.parse_args(argv)
+    if args.weights is None and not (args.baselines or args.gt):
+        parser.error("Choose --weights, --baselines, or --gt.")
+    if not args.baselines and (args.backend or args.backend_env):
+        parser.error("--backend and --backend-env require --baselines.")
+    if min(args.imgsz, args.max_det) <= 0 or not (0 <= args.conf <= 1 and 0 <= args.iou <= 1):
+        parser.error("Image size and max detections must be positive, and thresholds must be in [0, 1].")
+
+    if args.weights is not None:
+        if args.gt or args.overwrite:
+            parser.error("Use --gt separately from --weights. Checkpoint drawing already overwrites its PNGs.")
+        args.weights = args.weights.resolve()
+        if args.weights.suffix.lower() != ".pt" or not args.weights.is_file():
+            parser.error(f"Expected a local .pt checkpoint: {args.weights}")
+        output = (args.output or own_output(args.weights)).resolve()
+        jobs = image_jobs(args.dataset, output, args.splits)
+        predictor, names = build_ultralytics_predictor(args.weights, args)
+        print(f"Drawing {len(jobs)} images to {output}", flush=True)
+        draw_images(jobs, lambda source, _size: predictor(source), names, args)
+        print(f"Saved {len(jobs)} images to {output}", flush=True)
+        return 0
+
+    environments = {}
+    for entry in args.backend_env:
+        backend, _, environment = entry.partition("=")
+        if backend not in BACKENDS or not environment or backend in environments:
+            parser.error(f"Expected one BACKEND=ENV entry per framework: {entry}")
+        environments[backend] = environment
+    args.output = (args.output or ROOT / "runs" / "detection-baselines").resolve()
+    failed = []
+    if args.gt:
+        try:
+            draw_ground_truth(args)
+        except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+            print(f"GT: {exc}", file=sys.stderr)
+            failed.append("GT")
+    if args.baselines:
+        failed.extend(run_baselines(args, environments, parser))
+    if failed:
+        print(f"Drawing incomplete: {', '.join(failed)}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "draw":
+        return draw_main(argv[1:])
+    if argv and argv[0] == "compare":
+        from tools.export_detection_comparison import main as compare_main
+
+        return compare_main(argv[1:])
+    return evaluate_main(argv)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
