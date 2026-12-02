@@ -26,30 +26,125 @@ SPLITS = ("train", "val", "test")
 BACKENDS = ("ultralytics", "mmdet", "rtdetrv2")
 
 
+def model_backend(weights: Path, config: Path | None, repo: Path | None) -> str:
+    """Infer the framework using the checkpoint format and its run files."""
+    if config:
+        if config.suffix.lower() == ".py":
+            return "mmdet"
+        if config.suffix.lower() in (".yml", ".yaml"):
+            return "rtdetrv2"
+    if weights.suffix.lower() == ".pt":
+        return "ultralytics"
+    if weights.suffix.lower() == ".pth":
+        parts = {part.casefold() for part in weights.absolute().parts}
+        if weights.name.startswith("best_coco_bbox_mAP_") or "work_dirs" in parts:
+            return "mmdet"
+        if repo or "rtdetrv2_pytorch" in parts or any(part.startswith("rtdetrv2_") for part in parts):
+            return "rtdetrv2"
+        candidates = {path.suffix for path in weights.parent.iterdir() if path.is_file()}
+        if ".py" in candidates and not candidates.intersection({".yml", ".yaml"}):
+            return "mmdet"
+        if ".py" not in candidates and candidates.intersection({".yml", ".yaml"}):
+            return "rtdetrv2"
+    raise ValueError(f"Cannot identify the model backend for {weights}. Pass --backend or --config.")
+
+
+def model_config(weights: Path, backend: str, repo: Path | None) -> Path:
+    """Prefer the configuration stored with the training checkpoint."""
+    suffixes = (".py",) if backend == "mmdet" else (".yaml", ".yml")
+    candidates = sorted(path for path in weights.parent.iterdir() if path.is_file() and path.suffix in suffixes)
+    matching = [path for path in candidates if path.stem == weights.stem]
+    if len(matching) == 1:
+        return matching[0]
+    if len(candidates) == 1:
+        return candidates[0]
+    # These R18 experiments were trained with the same model config and dataset overrides.
+    if not candidates and backend == "rtdetrv2" and any(
+        part.casefold().startswith("rtdetrv2_r18vd_") for part in weights.absolute().parts
+    ):
+        config = repo / "configs/rtdetrv2/rtdetrv2_r18vd_pingwen.yml"
+        if config.is_file():
+            return config
+    if candidates:
+        raise ValueError(f"Multiple model configs in {weights.parent}. Select one with --config.")
+    raise ValueError(f"No model config found beside {weights}. Pass the training --config.")
+
+
+def dataset_paths(dataset: str, backend: str | None, ann_file: Path | None) -> tuple[str, Path, Path]:
+    """Resolve a named dataset or a directory containing COCO test annotations."""
+    name = dataset.casefold()
+    if name == "pingwen":
+        directory = "pingwen_coco_rtdetr" if backend == "rtdetrv2" else "pingwen_coco"
+        root = Path.home() / "datasets" / directory
+    elif name == "bdfd9_v3":
+        root = Path.home() / "datasets/BDFD9_v3"
+    else:
+        root = Path(dataset).expanduser().resolve()
+        name = root.name
+
+    if ann_file is None:
+        folders = ("annotations_rtdetr", "annotations") if backend == "rtdetrv2" else ("annotations",)
+        choices = [root / folder / "instances_test2017.json" for folder in folders]
+        ann_file = next((path for path in choices if path.is_file()), choices[0])
+    return name, root, ann_file
+
+
 def parse_args(argv=None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=__doc__,
         epilog="Use 'draw --help' for PNG-only, all-split drawing or 'compare --help' for side-by-side exports.",
     )
     inputs = parser.add_mutually_exclusive_group(required=True)
-    inputs.add_argument("--checkpoint", type=Path, help="Weight file for native inference.")
+    inputs.add_argument("--weights", "--checkpoint", dest="checkpoint", type=Path,
+                        help="Trained model checkpoint.")
     inputs.add_argument("--predictions", type=Path, help="Existing COCO detection-results JSON.")
-    parser.add_argument("--ann-file", type=Path, required=True, help="COCO ground truth for the split to evaluate.")
-    parser.add_argument("--output", type=Path, required=True, help="Path for the metrics TSV.")
-    parser.add_argument("--backend", choices=BACKENDS, default="rtdetrv2")
+    parser.add_argument("--dataset", help="pingwen, bdfd9_v3, or an existing COCO dataset directory.")
+    parser.add_argument("--ann-file", type=Path, help="Override the COCO annotation file or select another split.")
+    parser.add_argument("--output", type=Path, help="Override the metrics TSV path.")
+    parser.add_argument("--backend", choices=BACKENDS, help="Override framework detection.")
     parser.add_argument("--config", type=Path, help="Model config for RT-DETRv2 or MMDetection.")
     parser.add_argument("--repo", type=Path, help="RT-DETRv2 PyTorch checkout.")
     parser.add_argument("--img-folder", type=Path, help="Root of the image paths listed in the COCO ground truth.")
     parser.add_argument("--device", default="0", help="Visible CUDA device index or cpu (default: 0).")
     parser.add_argument("--imgsz", type=int, default=640, help="Input size for Ultralytics (default: 640).")
     parser.add_argument("--confidence", type=float, help="Fixed P/R threshold; default selects the best macro-F1.")
+    parser.add_argument("--draw", action="store_true", help="Save boxed images beside the metrics TSV.")
     parser.add_argument("--draw-dir", type=Path, help="Also save boxed images to this directory.")
-    parser.add_argument("--gt", action="store_true", help="Also render ground truth when using --draw-dir.")
+    parser.add_argument("--gt", action="store_true", help="Also render ground truth when drawing.")
     parser.add_argument("--draw-conf", type=float, default=0.25, help="Display threshold (default: 0.25).")
     parser.add_argument("--draw-max-det", type=int, default=16, help="Maximum boxes drawn per image (default: 16).")
     args = parser.parse_args(argv)
+    try:
+        if args.checkpoint:
+            args.checkpoint = args.checkpoint.expanduser()
+            if not args.checkpoint.is_file():
+                raise ValueError(f"Model checkpoint not found: {args.checkpoint}")
+            args.backend = args.backend or model_backend(args.checkpoint, args.config, args.repo)
+            if args.backend == "rtdetrv2":
+                args.repo = args.repo or ROOT.parent / "RT-DETR/rtdetrv2_pytorch"
+                if not (args.repo / "src").is_dir():
+                    raise ValueError("RT-DETRv2 repository not found. Pass --repo pointing to rtdetrv2_pytorch.")
+            if args.backend != "ultralytics":
+                args.config = args.config or model_config(args.checkpoint, args.backend, args.repo)
+        if args.dataset:
+            dataset, images, args.ann_file = dataset_paths(args.dataset, args.backend, args.ann_file)
+            args.img_folder = args.img_folder or images
+        if args.ann_file is None:
+            raise ValueError("Specify --dataset or --ann-file.")
+        if args.output is None:
+            if not args.dataset:
+                raise ValueError("Specify --output when evaluating without --dataset.")
+            source = args.checkpoint or args.predictions
+            run = source.parent
+            if args.checkpoint and run.name == "weights":
+                run = run.parent
+            args.output = run / "evaluation" / dataset / source.stem / "metrics.tsv"
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    if args.draw and args.draw_dir is None:
+        args.draw_dir = args.output.parent / "overlays"
     if args.gt and args.draw_dir is None:
-        parser.error("--gt requires --draw-dir in evaluation mode.")
+        parser.error("--gt requires --draw or --draw-dir in evaluation mode.")
     if args.draw_dir:
         if args.img_folder is None or not args.img_folder.is_dir():
             parser.error("--draw-dir requires an existing --img-folder.")
@@ -59,13 +154,8 @@ def parse_args(argv=None) -> argparse.Namespace:
         parser.error("--confidence must be in [0, 1].")
     if args.imgsz < 1 or (args.device != "cpu" and not args.device.isdecimal()):
         parser.error("--imgsz must be positive and --device must be a CUDA index or cpu.")
-    if args.checkpoint:
-        if args.img_folder is None or not args.img_folder.is_dir():
-            parser.error("Native inference requires an existing --img-folder.")
-        if args.backend != "ultralytics" and args.config is None:
-            parser.error(f"--backend {args.backend} requires --config.")
-        if args.backend == "rtdetrv2" and (args.repo is None or not (args.repo / "src").is_dir()):
-            parser.error("RT-DETRv2 inference requires --repo pointing to rtdetrv2_pytorch.")
+    if args.checkpoint and (args.img_folder is None or not args.img_folder.is_dir()):
+        parser.error("Native inference requires an existing image directory. Check --dataset or --img-folder.")
     inputs = (args.ann_file, args.predictions, args.checkpoint, args.config)
     for path in (path for path in inputs if path is not None):
         if not path.is_file() or args.output.resolve() == path.resolve():
@@ -214,6 +304,11 @@ def evaluate_main(argv) -> int:
     args = parse_args(argv)
     from pycocotools.coco import COCO
 
+    print(f"Annotations: {args.ann_file}")
+    if args.checkpoint:
+        print(f"Model: {args.checkpoint} ({args.backend})")
+        if args.config:
+            print(f"Config: {args.config}")
     ground_truth = COCO(str(args.ann_file))
     if args.predictions:
         predictions = json.loads(args.predictions.read_text(encoding="utf-8"))

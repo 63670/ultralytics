@@ -13,6 +13,7 @@ from PIL import Image
 
 from tools.evaluate_detection_metrics import draw_main as main
 from tools.evaluate_detection_metrics import main as evaluate
+from tools.evaluate_detection_metrics import parse_args
 from tools.export_detection_comparison import draw
 
 
@@ -159,6 +160,52 @@ class DrawDetectionResultsTests(unittest.TestCase):
             self.assertEqual(evaluate(["draw", "--gt", "--dataset", str(dataset),
                                        "--output", str(output), "--splits", "val"]), 0)
         self.assertTrue((output / "GT" / "val" / "one.jpg.png").is_file())
+
+    def test_named_datasets_select_separate_annotations_configs_and_outputs(self):
+        annotations = {}
+        for name, folder in (("bdfd9_v3", "BDFD9_v3"), ("pingwen", "pingwen_coco")):
+            annotation = self.root / "datasets" / folder / "annotations" / "instances_test2017.json"
+            annotation.parent.mkdir(parents=True)
+            annotation.touch()
+            annotations[name] = annotation
+
+        test_cases = (
+            ("bdfd9_v3", "work_dirs/bdfd9_v3/detr_r50/seed_0", 278),
+            ("pingwen", "work_dirs/detr_r50", 280),
+        )
+        for dataset, run, epoch in test_cases:
+            with self.subTest(dataset=dataset), patch("pathlib.Path.home", return_value=self.root):
+                run = self.root / run
+                run.mkdir(parents=True)
+                weights = run / f"best_coco_bbox_mAP_epoch_{epoch}.pth"
+                config = run / "detr_r50.py"
+                weights.touch()
+                config.touch()
+                args = parse_args(["--dataset", dataset, "--weights", str(weights), "--draw", "--gt"])
+                self.assertEqual(args.backend, "mmdet")
+                self.assertEqual(args.config, config)
+                self.assertEqual(args.ann_file, annotations[dataset])
+                self.assertEqual(args.img_folder, annotations[dataset].parent.parent)
+                self.assertEqual(args.output, run / "evaluation" / dataset / weights.stem / "metrics.tsv")
+                self.assertEqual(args.draw_dir, args.output.parent / "overlays")
+
+    def test_rtdetr_r18_uses_zero_based_annotations_and_shared_config(self):
+        repo = self.root / "rtdetrv2_pytorch"
+        (repo / "src").mkdir(parents=True)
+        config = repo / "configs/rtdetrv2/rtdetrv2_r18vd_pingwen.yml"
+        config.parent.mkdir(parents=True)
+        config.touch()
+        weights = repo / "output/rtdetrv2_r18vd_bdfd9_v3_seed0/best.pth"
+        weights.parent.mkdir(parents=True)
+        weights.touch()
+        annotation = self.root / "datasets/BDFD9_v3/annotations_rtdetr/instances_test2017.json"
+        annotation.parent.mkdir(parents=True)
+        annotation.touch()
+        with patch("pathlib.Path.home", return_value=self.root):
+            args = parse_args(["--weights", str(weights), "--dataset", "BDFD9_v3", "--repo", str(repo)])
+        self.assertEqual(args.backend, "rtdetrv2")
+        self.assertEqual(args.ann_file, annotation)
+        self.assertEqual(args.config, config)
 
     @unittest.skipUnless(importlib.util.find_spec("pycocotools"), "COCO evaluation dependency is missing")
     def test_metrics_and_drawing_share_predictions_and_keep_separate_thresholds(self):

@@ -2,27 +2,25 @@
 
 ## 同时计算指标和绘图
 
-统一入口为 `tools/evaluate_detection_metrics.py`。传入 COCO 标注和模型权重，或传入相同划分的现有 COCO 预测 JSON。加 `--draw-dir` 时使用计算指标的同一批预测绘制带框 PNG。加 `--gt` 时同时绘制标注。图像根目录须与 COCO 标注的 `file_name` 对应。
+统一入口为 `tools/evaluate_detection_metrics.py`。常用实验传入 `--dataset` 和 `--weights` 即可评估测试集。默认使用可见的第一张显卡。对于 MMDetection，脚本读取权重所在实验目录的训练配置。存在多个候选配置时可用 `--config` 指定。
 
 ```bash
-conda activate rtdetr
-cd ~/code/github/ultralytics
+conda activate mmdet
+cd ~/code/github/mmdetection
+EVAL="$HOME/code/github/ultralytics/tools/evaluate_detection_metrics.py"
 
-RT="$HOME/code/github/RT-DETR/rtdetrv2_pytorch"
-DATA="$HOME/datasets/BDFD9_v3"
-RUN="$RT/output/rtdetrv2_r18vd_bdfd9_v3_seed0"
+python "$EVAL" --dataset bdfd9_v3 \
+  --weights work_dirs/bdfd9_v3/faster_rcnn_r50/seed_0/best_coco_bbox_mAP_epoch_22.pth
 
-CUDA_VISIBLE_DEVICES=0 python tools/evaluate_detection_metrics.py \
-  --backend rtdetrv2 --repo "$RT" \
-  --config "$RT/configs/rtdetrv2/rtdetrv2_r18vd_pingwen.yml" \
-  --checkpoint "$RUN/best.pth" --device 0 \
-  --img-folder "$DATA" --ann-file "$DATA/annotations_rtdetr/instances_test2017.json" \
-  --output "$RUN/test/metrics.tsv" --draw-dir "$RUN/test/overlays" --gt
+python "$EVAL" --dataset pingwen \
+  --weights work_dirs/faster_rcnn_r50/best_coco_bbox_mAP_epoch_49.pth --draw --gt
 ```
 
-指标写入 `metrics.tsv`，原尺寸 PNG 写入 `overlays/predictions/` 和 `overlays/GT/`。预测框标注类别及置信度。可用 `--draw-conf` 或 `--draw-max-det` 修改显示阈值和最大框数，默认 0.25 和 16。P/R 使用 `--confidence` 指定的阈值，或默认采用宏平均 F1 最大的阈值。AP 使用同次推理得到的候选框，显示设置仅作用于 PNG。
+数据集名 `bdfd9_v3` 对应 `~/datasets/BDFD9_v3`。对 RT-DETRv2 优先读取 `annotations_rtdetr/`，其他模型读取 `annotations/`。数据集名 `pingwen` 对应 `~/datasets/pingwen_coco`，对 RT-DETRv2 使用 `~/datasets/pingwen_coco_rtdetr`。也可直接传入 COCO 数据集目录。默认读取 `instances_test2017.json`，图像路径须与 JSON 中的 `file_name` 对应。`--ann-file` 和 `--img-folder` 可覆盖这些路径。
 
-原生模型支持 `--backend ultralytics`、`mmdet`、`rtdetrv2`。已有 COCO 预测文件时，将模型相关参数换为 `--predictions /path/to/predictions.json`。
+指标默认写入实验目录的 `evaluation/<数据集名>/<权重文件名去掉扩展名>/metrics.tsv`。加 `--draw` 时输出 `overlays/predictions/`，再加 `--gt` 时同时输出 `overlays/GT/`。原尺寸预测框图标注类别和置信度。用 `--draw-conf` 或 `--draw-max-det` 修改显示阈值和最大框数，默认 0.25 和 16。P/R 使用 `--confidence` 指定的阈值，或默认采用宏平均 F1 最大的阈值。AP 使用同次推理得到的候选框，显示阈值只作用于 PNG。
+
+原生推理支持 Ultralytics、MMDetection 和 RT-DETRv2。RT-DETRv2 R18 的已知训练目录可自动使用共享 R18 配置，其他运行可通过 `--repo` 和 `--config` 指定。已有 COCO 预测文件时，将 `--weights` 换为 `--predictions /path/to/predictions.json`。需要完全指定输入时，也可沿用 `--checkpoint`、`--backend`、`--config`、`--ann-file`、`--img-folder` 和 `--output`。
 
 ## 只绘图
 
