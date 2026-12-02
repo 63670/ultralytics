@@ -29,7 +29,7 @@
 \maketitle
 
 \begin{abstract}
-Delayed detection of fabric defects in circular knitting can lead to substantial material losses because a persistent needle or yarn fault continues to affect newly formed fabric, increasing the amount that may need to be downgraded or discarded. To enable inspection during fabric formation, we develop an on-machine vision system that integrates machine-motion sensing, illuminated image acquisition, Ethernet image transfer, and edge processing. We propose SAMP-YOLO to address the insufficient long-range dependency modeling for elongated defects and the difficulty in achieving fine-grained boundary localization for morphologically diverse defects in the acquired images. Specifically, the interleaved strip attention overcomes the limited receptive field of traditional convolutions by linking spatially separated evidence along faint horizontal and vertical defects. Mean-preserving upsampling (MPU) uses high-resolution lateral features to refine defect boundaries while preserving coarse-scale responses under local averaging. On an image-level test split comprising 81 production-line images with 91 annotated defects, SAMP-YOLO achieves 96.8\% mAP50 and 66.8\% mAP50--95, improving on YOLOv8n by 6.3 and 8.4 percentage points, respectively, with approximately 3.02 million parameters. These results demonstrate that integrating on-machine acquisition with compact, morphology-aware detection offers a highly accurate and efficient online inspection solution for circular knitting.
+Delayed detection of fabric defects in circular knitting can lead to substantial material losses because a persistent needle or yarn fault continues to affect newly formed fabric, increasing the amount that may need to be downgraded or discarded. To enable inspection during fabric formation, we develop an on-machine vision system that integrates machine-motion sensing, illuminated image acquisition, Ethernet image transfer, and edge processing. We propose SAMP-YOLO to address the insufficient long-range dependency modeling for elongated defects and the difficulty in achieving fine-grained boundary localization for morphologically diverse defects in the acquired images. Specifically, the interleaved strip attention overcomes the limited receptive field of traditional convolutions by linking spatially separated evidence along faint horizontal and vertical defects. Mean-preserving upsampling (MPU) uses high-resolution lateral features to refine defect boundaries while preserving coarse-scale responses under local averaging. On an image-level test split comprising 81 production-line images with 91 annotated defects, SAMP-YOLO achieves 96.8\% mAP@50 and 66.8\% mAP@50:95, improving on YOLOv8n by 6.3 and 8.4 percentage points, respectively, with approximately 3.02 million parameters. These results demonstrate that integrating on-machine acquisition with compact, morphology-aware detection offers a highly accurate and efficient online inspection solution for circular knitting.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -241,7 +241,7 @@ Total & 403 & 468 & 258 & 100 & 110 \\
 \renewcommand{\arraystretch}{1.06}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
 \toprule
-Model & Params (M) & FLOPs (G) & P (\%) & R (\%) & mAP50 (\%) & mAP50--95 (\%) & FPS \\
+Model & Params (M) & FLOPs (G) & P (\%) & R (\%) & mAP@50 (\%) & mAP@50:95 (\%) & FPS \\
 \midrule
 YOLOv9t~\cite{wang2025yolov9} & \textbf{2.12} & 8.5 & 82.4 & 90.8 & 90.1 & 53.3 & 291 \\
 YOLOv10n~\cite{wang2024yolov10} & 2.78 & 8.8 & 88.6 & 74.2 & 88.2 & 58.5 & 524 \\
@@ -263,12 +263,12 @@ SAMP-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \under
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{fps_vs_mAP.png}
-\caption{RTX 3090 forward throughput versus test mAP at IoU 0.50 (left) and averaged over IoU 0.50--0.95 (right). Each point represents one detector from Table~\ref{tab:comparison}.}
+\caption{RTX 3090 forward throughput versus test mAP@50 (left) and mAP@50:95 (right). Each point represents one detector from Table~\ref{tab:comparison}.}
 \label{fig:fps-map}
 \end{figure*}
 
 \textit{Training and checkpoint selection.}
-SAMP-YOLO is trained in Ultralytics 8.4.140 on an RTX 3090 using $640\times640$ images and compatible weights from the pretrained \texttt{yolov8n.pt} checkpoint. The training recipe uses batch size 16, a maximum of 300 epochs, early-stopping patience of 80 epochs, and automatic optimizer selection. We evaluate the checkpoint with the highest validation mAP50--95 from seed~6. The other Ultralytics detectors use the corresponding pretrained model weights. RT-DETR-R18 uses the RT-DETRv2 training and evaluation pipeline with a COCO-pretrained R18 checkpoint and batch size 2. The MMDetection baselines use the corresponding COCO-pretrained weights, batch size 2, and a 300-epoch schedule, with checkpoints selected by validation COCO box mAP. The COCO-format test is run with framework-specific preprocessing. RT-DETRv2 uses $640\times640$ at evaluation. The MMDetection configurations retain aspect-ratio-preserving resize to fit within $1333\times800$. Table~\ref{tab:comparison} reports the available detector runs on the same image-level test partition.
+SAMP-YOLO is trained in Ultralytics 8.4.140 on an RTX 3090 using $640\times640$ images and compatible weights from the pretrained \texttt{yolov8n.pt} checkpoint. The training recipe uses batch size 16, a maximum of 300 epochs, early-stopping patience of 80 epochs, and automatic optimizer selection. We evaluate the checkpoint with the highest validation mAP@50:95 from seed~6. The other Ultralytics detectors use the corresponding pretrained model weights. RT-DETR-R18 uses the RT-DETRv2 training and evaluation pipeline with a COCO-pretrained R18 checkpoint and batch size 2. The MMDetection baselines use the corresponding COCO-pretrained weights, batch size 2, and a 300-epoch schedule, with checkpoints selected by validation COCO box mAP. The COCO-format test is run with framework-specific preprocessing. RT-DETRv2 uses $640\times640$ at evaluation. The MMDetection configurations retain aspect-ratio-preserving resize to fit within $1333\times800$. Table~\ref{tab:comparison} reports the available detector runs on the same image-level test partition.
 
 \textit{Model complexity.}
 Parameter and FLOP counts refer to the detector with a $640\times640$ input. FPS is the forward-pass throughput of the detector with FP32 precision, batch size 1, and a $640\times640$ input on an RTX 3090, measured without pre- or post-processing.
@@ -293,11 +293,11 @@ R_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FN}_c}.
 \mathrm{mAP}(t) = \frac{1}{3}\sum_{c=1}^{3}\mathrm{AP}_c(t).
 \label{eq:metrics}
 \end{equation}
-Here $P_c(r;t)$ is the interpolated precision at recall $r$. We report mAP50 at IoU~0.50 and mAP50--95 as the mean over IoU thresholds from 0.50 to 0.95 in steps of 0.05. In the Ultralytics validator, the evaluation recipe retains candidate detections from confidence 0.001, uses an NMS IoU threshold of 0.70, and limits detections to 16 per image. Reported P and R are class averages at IoU~0.50 at the score operating point that maximizes smoothed class-mean F1. For RT-DETRv2 and MMDetection, P and R come from their recorded baseline evaluations. The confidence operating points for these baselines are undocumented, which limits comparisons of P and R across frameworks. The confidence used to display prediction boxes and any confidence setting used by the on-machine prototype are separate operating points.
+Here $P_c(r;t)$ is the interpolated precision at recall $r$. We report mAP@50 at IoU~0.50 and mAP@50:95 as the mean over IoU thresholds from 0.50 to 0.95 in steps of 0.05. In the Ultralytics validator, the evaluation recipe retains candidate detections from confidence 0.001, uses an NMS IoU threshold of 0.70, and limits detections to 16 per image. Reported P and R are class averages at IoU~0.50 at the score operating point that maximizes smoothed class-mean F1. For RT-DETRv2 and MMDetection, P and R come from their recorded baseline evaluations. The confidence operating points for these baselines are undocumented, which limits comparisons of P and R across frameworks. The confidence used to display prediction boxes and any confidence setting used by the on-machine prototype are separate operating points.
 
 \subsection{Comparison With Other Detectors}
 \label{sec:comparison}
-On the 81 held-out images, SAMP-YOLO reaches 96.8\% mAP50 and 66.8\% mAP50--95 (Table~\ref{tab:comparison}). Relative to YOLOv8n, the gains are 6.3 and 8.4 percentage points. Under the same Ultralytics reporting rule, precision increases from 89.4\% to 91.0\% and recall from 81.1\% to 97.7\%. The improvement therefore extends beyond the single confidence operating point used to report precision and recall.
+On the 81 held-out images, SAMP-YOLO reaches 96.8\% mAP@50 and 66.8\% mAP@50:95 (Table~\ref{tab:comparison}). Relative to YOLOv8n, the gains are 6.3 and 8.4 percentage points. Under the same Ultralytics reporting rule, precision increases from 89.4\% to 91.0\% and recall from 81.1\% to 97.7\%. The improvement therefore extends beyond the single confidence operating point used to report precision and recall.
 
 The two panels of Fig.~\ref{fig:fps-map} show how the comparison changes with the overlap criterion. At IoU 0.50, SAMP-YOLO ties Deformable DETR-R50 at 96.8\%. Across the ten IoU thresholds, RT-DETR-R18 leads at 67.7\%, 0.9 points above SAMP-YOLO. SAMP-YOLO uses 3.02~M parameters against 20.09~M for RT-DETR-R18 and runs at 454 versus 146 FPS. Its cost relative to YOLOv8n is a decline from 554 to 454 FPS in the same GPU forward benchmark. These measurements exclude camera transfer, preprocessing, postprocessing, and machine control. End-to-end inspection latency on the RK3588 remains to be measured.
 
@@ -310,7 +310,7 @@ The two panels of Fig.~\ref{fig:fps-map} show how the comparison changes with th
 
 \subsection{Ablation Study}
 \label{sec:ablation}
-Table~\ref{tab:ablation} compares four configurations on the same images. The reported training seeds are 14 for YOLOv8n, 6 for ISA alone, 4 for MPU alone, and 6 for SAMP-YOLO. Across these runs, mAP50--95 increases from 58.4\% for the baseline to 64.1\% with ISA alone and 62.5\% with MPU alone. The full configuration gives the highest overall mAP50 and mAP50--95. The class-level results show why these aggregate scores require a closer look.
+Table~\ref{tab:ablation} compares four configurations on the same images. The reported training seeds are 14 for YOLOv8n, 6 for ISA alone, 4 for MPU alone, and 6 for SAMP-YOLO. Across these runs, mAP@50:95 increases from 58.4\% for the baseline to 64.1\% with ISA alone and 62.5\% with MPU alone. The full configuration gives the highest overall mAP@50 and mAP@50:95. The class-level results show why these aggregate scores require a closer look.
 
 \begin{table*}[!t]
 \caption{Component ablation results on the image-level test split. Bold and underlined entries denote the best and second-best accuracy values.}
@@ -323,7 +323,7 @@ Table~\ref{tab:ablation} compares four configurations on the same images. The re
 \toprule
  & & & \multicolumn{2}{c}{Overall} & \multicolumn{2}{c}{Horizontal} & \multicolumn{2}{c}{Vertical} & \multicolumn{2}{c}{Hole} \\
 \cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9} \cmidrule(lr){10-11}
-Model & Params (M) & FLOPs (G) & mAP50 & mAP50--95 & AP50 & AP50--95 & AP50 & AP50--95 & AP50 & AP50--95 \\
+Model & Params (M) & FLOPs (G) & mAP@50 & mAP@50:95 & AP@50 & AP@50:95 & AP@50 & AP@50:95 & AP@50 & AP@50:95 \\
 \midrule
 YOLOv8n & 3.01 & 8.1 & 90.5 & 58.4 & 98.2 & 62.7 & 82.8 & 52.7 & \underline{90.4} & 59.7 \\
 + ISA & 3.02 & 8.2 & 93.0 & \underline{64.1} & \underline{98.4} & \underline{64.6} & \underline{98.4} & \textbf{72.3} & 82.2 & 55.2 \\
@@ -335,13 +335,13 @@ SAMP-YOLO & 3.02 & 8.2 & \textbf{96.8} & \textbf{66.8} & \textbf{99.4} & \textbf
 \renewcommand{\arraystretch}{1.0}
 \end{table*}
 
-The largest difference for ISA alone occurs on vertical defects, whose AP50--95 rises from 52.7\% to 72.3\%. The horizontal change is smaller, from 62.7\% to 64.6\%, and hole AP50--95 falls from 59.7\% to 55.2\%. With MPU alone, hole AP50--95 reaches 61.5\%, while horizontal AP50--95 stays within 0.1 point of the baseline. The observed changes depend on both the class and the overlap criterion.
+The largest difference for ISA alone occurs on vertical defects, whose AP@50:95 rises from 52.7\% to 72.3\%. The horizontal change is smaller, from 62.7\% to 64.6\%, and hole AP@50:95 falls from 59.7\% to 55.2\%. With MPU alone, hole AP@50:95 reaches 61.5\%, while horizontal AP@50:95 stays within 0.1 point of the baseline. The observed changes depend on both the class and the overlap criterion.
 
-The two seed-6 runs offer the closest comparison for adding MPU to an ISA backbone. With MPU, hole AP50 rises from 82.2\% to 91.6\% and hole AP50--95 rises from 55.2\% to 64.3\% in the full configuration. Vertical AP50--95 declines from 72.3\% to 71.4\%. These results are consistent with a benefit for hole localization, although AP depends on both box overlap and score ranking. The table contains one run per configuration and only 12 vertical defects and 19 holes in the test set. Matched repetitions are needed to estimate how much of each difference persists across training seeds.
+The two seed-6 runs offer the closest comparison for adding MPU to an ISA backbone. With MPU, hole AP@50 rises from 82.2\% to 91.6\% and hole AP@50:95 rises from 55.2\% to 64.3\% in the full configuration. Vertical AP@50:95 declines from 72.3\% to 71.4\%. These results are consistent with a benefit for hole localization, although AP depends on both box overlap and score ranking. The table contains one run per configuration and only 12 vertical defects and 19 holes in the test set. Matched repetitions are needed to estimate how much of each difference persists across training seeds.
 
 \subsection{Qualitative and Error Analysis}
 \label{sec:error-analysis}
-Table~\ref{tab:category-results} shows that the hole class has the lowest precision (81.6\%) and AP50 (91.6\%) for SAMP-YOLO. Its AP50--95 is 64.3\%, compared with 64.8\% for horizontal defects and 71.4\% for vertical defects. The test set contains 19 holes and 12 vertical defects, so these figures describe the observed test split and provide limited evidence about a general class ranking.
+Table~\ref{tab:category-results} shows that the hole class has the lowest precision (81.6\%) and AP@50 (91.6\%) for SAMP-YOLO. Its AP@50:95 is 64.3\%, compared with 64.8\% for horizontal defects and 71.4\% for vertical defects. The test set contains 19 holes and 12 vertical defects, so these figures describe the observed test split and provide limited evidence about a general class ranking.
 
 \begin{table}[!htbp]
 \caption{SAMP-YOLO test results by class. P, R, and AP are in percent.}
@@ -351,7 +351,7 @@ Table~\ref{tab:category-results} shows that the hole class has the lowest precis
 \setlength{\tabcolsep}{2pt}
 \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
 \toprule
-Class & $n$ & P & R & AP50 & AP50--95 \\
+Class & $n$ & P & R & AP@50 & AP@50:95 \\
 \midrule
 Horizontal defect & 60 & 95.2 & 99.4 & 99.4 & 64.8 \\
 Vertical defect & 12 & 96.2 & 100.0 & 99.5 & 71.4 \\
@@ -367,7 +367,7 @@ Review of two additional held-out frames identifies limitations of the full mode
 
 \section{Conclusion}
 \label{sec:conclusion}
-On-machine images of circular knitting pose two linked localization problems. A faint defect may have to be followed over a long distance, yet its transverse boundary may be only a few pixels from intact fabric. The installed prototype supplies motion-triggered inspection and illuminated images of the moving fabric. SAMP-YOLO associates distant responses through ISA at P3 and P4 and uses MPU to distinguish finer positions while preserving the coarse response as the mean of each $2\times2$ output block. On 81 held-out images with 91 instances, the 3.02-million-parameter model achieves 96.8\% mAP50 and 66.8\% mAP50--95. The comparison images show tighter boxes on individual vertical traces, while missed and imprecisely bounded holes remain concerns. Evaluation across fabric rolls and production sessions, including defect-free footage, is needed to establish generalization and the frequency of false alarms during continuous inspection.
+On-machine images of circular knitting pose two linked localization problems. A faint defect may have to be followed over a long distance, yet its transverse boundary may be only a few pixels from intact fabric. The installed prototype supplies motion-triggered inspection and illuminated images of the moving fabric. SAMP-YOLO associates distant responses through ISA at P3 and P4 and uses MPU to distinguish finer positions while preserving the coarse response as the mean of each $2\times2$ output block. On 81 held-out images with 91 instances, the 3.02-million-parameter model achieves 96.8\% mAP@50 and 66.8\% mAP@50:95. The comparison images show tighter boxes on individual vertical traces, while missed and imprecisely bounded holes remain concerns. Evaluation across fabric rolls and production sessions, including defect-free footage, is needed to establish generalization and the frequency of false alarms during continuous inspection.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
