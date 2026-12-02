@@ -29,7 +29,7 @@
 \maketitle
 
 \begin{abstract}
-Delayed detection of fabric defects in circular knitting can lead to substantial material losses because a persistent needle or yarn fault continues to affect newly formed fabric, increasing the amount that may need to be downgraded or discarded. To enable inspection during fabric formation, we develop an on-machine vision system that integrates machine-motion sensing, illuminated image acquisition, Ethernet image transfer, and edge processing. We propose ISU-YOLO to address the insufficient long-range dependency modeling for elongated defects and the difficulty in achieving fine-grained boundary localization for morphologically diverse defects in the acquired images. Specifically, the interleaved strip attention overcomes the limited receptive field of traditional convolutions by linking spatially separated evidence along faint horizontal and vertical defects. The cell detail upsampling leverages high-resolution lateral features to enhance the parsing of edge details across various defect morphologies (encompassing horizontal, vertical, and cavity-like patterns), while preserving the corresponding coarse feature as the mean of each reconstructed cell. On an image-level test split comprising 81 production-line images with 91 annotated defects, ISU-YOLO achieves 96.8\% mAP50 and 66.8\% mAP50--95, improving on YOLOv8n by 6.3 and 8.4 percentage points, respectively, with approximately 3.02 million parameters. These results demonstrate that integrating on-machine acquisition with compact, morphology-aware detection offers a highly accurate and efficient online inspection solution for circular knitting.
+Delayed detection of fabric defects in circular knitting can lead to substantial material losses because a persistent needle or yarn fault continues to affect newly formed fabric, increasing the amount that may need to be downgraded or discarded. To enable inspection during fabric formation, we develop an on-machine vision system that integrates machine-motion sensing, illuminated image acquisition, Ethernet image transfer, and edge processing. We propose SAMP-YOLO to address the insufficient long-range dependency modeling for elongated defects and the difficulty in achieving fine-grained boundary localization for morphologically diverse defects in the acquired images. Specifically, the interleaved strip attention overcomes the limited receptive field of traditional convolutions by linking spatially separated evidence along faint horizontal and vertical defects. Mean-preserving upsampling (MPU) leverages high-resolution lateral features to enhance the parsing of edge details across various defect morphologies (encompassing horizontal, vertical, and cavity-like patterns), while preserving the corresponding coarse feature as the mean of each reconstructed $2\times2$ block. On an image-level test split comprising 81 production-line images with 91 annotated defects, SAMP-YOLO achieves 96.8\% mAP50 and 66.8\% mAP50--95, improving on YOLOv8n by 6.3 and 8.4 percentage points, respectively, with approximately 3.02 million parameters. These results demonstrate that integrating on-machine acquisition with compact, morphology-aware detection offers a highly accurate and efficient online inspection solution for circular knitting.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -45,12 +45,12 @@ Inspection at the machine requires both a view of the moving fabric and a way to
 
 A faint horizontal or vertical trace presents two different localization problems. Along its length, a few clearly visible segments may be separated by stretches that blend into the repeating knit pattern. A box fitted to the strongest segment alone can omit much of the defect. Convolutional features exchange information across such gaps through successive layers. Interleaved strip attention (ISA) allows spatially separated positions along the trace to interact directly within a backbone stage.
 
-Across the same trace, a displacement of only a few pixels can move a side of the box onto intact fabric. A similar ambiguity arises where a hole meets the fabric edge. In the top-down feature pyramid, nearest-neighbor upsampling copies a coarse response to four finer positions. The aligned backbone feature still distinguishes those positions. Cell detail upsampling (CDU) uses their differences to adjust the four responses while preserving their mean. We evaluate the resulting detector, ISU-YOLO, on images acquired with the installed prototype.
+Across the same trace, a displacement of only a few pixels can move a side of the box onto intact fabric. A similar ambiguity arises where a hole meets the fabric edge. In the top-down feature pyramid, nearest-neighbor upsampling copies a coarse response to four finer positions. The aligned backbone feature still distinguishes those positions. Mean-preserving upsampling (MPU) uses their differences to adjust the four responses while preserving their mean. We evaluate the resulting detector, SAMP-YOLO, on images acquired with the installed prototype.
 
 The work makes three contributions.
 \begin{itemize}
 \item We integrate motion sensing, LED illumination, Ethernet image transfer, local machine control, and defect-event reporting in an installed circular-knitting inspection prototype.
-\item We design ISA to associate distant positions within narrow strips and CDU to transfer within-cell detail from lateral features. The two operations address the length and the boundary of a defect at different stages of the detector.
+\item We design ISA to associate distant positions within narrow strips and MPU to transfer detail within each block from lateral features. The two operations address the length and the boundary of a defect at different stages of the detector.
 \item We compare eleven detectors on a production-line image holdout, examine both components individually, and relate class-level results to observed box-placement and missed-detection errors.
 \end{itemize}
 
@@ -75,7 +75,7 @@ Classification assigns a label to an image or patch~\cite{zhan2022prototypical},
 \subsection{Directional Attention and Feature Upsampling}
 CSWin computes attention in horizontal and vertical stripes~\cite{dong2022cswin}. ISA also uses two directional branches, but divides each narrow strip into interleaved groups. Positions with the same sampling offset can exchange information across the strip length, and each produces its own output. This grouping controls how many keys a query accesses on the relatively fine backbone grids.
 
-A top-down feature pyramid combines coarse features with finer lateral maps~\cite{lin2017fpn}. CARAFE predicts content-dependent reassembly kernels~\cite{wang2019carafe}, and FADE uses both encoder and decoder features to guide upsampling~\cite{lu2022fade}. CDU uses the lateral map to answer a more specific question. Given a coarse response, how can four finer positions differ while retaining that response as their average? Subtracting the lateral cell mean and sharing a gate across the four positions imposes this constraint directly.
+A top-down feature pyramid combines coarse features with finer lateral maps~\cite{lin2017fpn}. CARAFE predicts content-dependent reassembly kernels~\cite{wang2019carafe}, and FADE uses both encoder and decoder features to guide upsampling~\cite{lu2022fade}. MPU uses the lateral map to answer a more specific question. Given a coarse response, how can four finer positions differ while retaining that response as their average? Subtracting the mean of the corresponding lateral block and sharing a gate across the four positions imposes this constraint directly.
 
 \section{On-Machine Vision Inspection System}
 \label{sec:system}
@@ -96,7 +96,7 @@ The processing and control boards in Fig.~\ref{fig:hardware}(E) serve different 
 \label{fig:hardware}
 \end{figure*}
 
-\section{ISU-YOLO Defect Detector}
+\section{SAMP-YOLO Defect Detector}
 \label{sec:method}
 \subsection{Defect Morphology and Network Architecture}
 Fig.~\ref{fig:typical-defects} shows why defect length and boundary position place different demands on a detector. In the top row, parts of a horizontal trace approach the brightness of the surrounding loops. In the middle row, the visible length of a vertical trace varies from a short segment at the lower edge to a line spanning nearly the full frame. In both rows, the long axis indicates where to look for further evidence, while the short axis determines how tightly the box fits. The bottom row shows a different range of appearances within one class. The first three holes lie inside the fabric, whereas the last three openings extend to the edge of the field of view.
@@ -110,12 +110,12 @@ Fig.~\ref{fig:typical-defects} shows why defect length and boundary position pla
 
 The annotations quantify this distinction. Across all 468 boxes, the median long-to-short side ratio is 5.65 for horizontal defects, 8.82 for vertical defects, and 1.42 for holes. The corresponding median short sides are 30.5, 30.6, and 27.8 pixels on the $640\times640$ images. Thus the two line classes have similar median widths despite their different elongation. Box overlap is sensitive to errors across that width. For example, shifting an otherwise exact 30-pixel-wide box by three pixels across its short axis reduces intersection over union to $27/33$, or approximately 0.82, even when the long-axis extent is recovered exactly.
 
-We use YOLOv8n~\cite{ultralytics2023} as the reference detector because its compact backbone and three-scale detection head provide a lightweight starting point and a direct way to evaluate the two changes. As shown in Fig.~\ref{fig:isu-yolo}, ISA is inserted immediately after the backbone C2f outputs at P3 and P4. CDU replaces the two nearest-neighbor operations in the top-down path. At P5$\rightarrow$P4, the coarse input is the P5 backbone output and the lateral input is the ISA-refined P4 feature. At P4$\rightarrow$P3, the coarse input is the fused top-down P4 feature and the lateral input is the ISA-refined P3 feature. Each CDU output is then concatenated with the lateral feature that guided it. The bottom-up path and the detection head keep the YOLOv8n topology.
+We use YOLOv8n~\cite{ultralytics2023} as the reference detector because its compact backbone and three-scale detection head provide a lightweight starting point and a direct way to evaluate the two changes. As shown in Fig.~\ref{fig:isu-yolo}, ISA is inserted immediately after the backbone C2f outputs at P3 and P4. MPU replaces the two nearest-neighbor operations in the top-down path. At P5$\rightarrow$P4, the coarse input is the P5 backbone output and the lateral input is the ISA-refined P4 feature. At P4$\rightarrow$P3, the coarse input is the fused top-down P4 feature and the lateral input is the ISA-refined P3 feature. Each MPU output is then concatenated with the lateral feature that guided it. The bottom-up path and the detection head keep the YOLOv8n topology.
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=0.98\textwidth]{fig3.png}
-\caption{ISU-YOLO architecture. The two C2f+ISA blocks supply the P3 and P4 lateral features. From bottom to top, the CDU blocks reconstruct P4 and P3. Circled C denotes channel concatenation.}
+\caption{SAMP-YOLO architecture. The two C2f+ISA blocks supply the P3 and P4 lateral features. From bottom to top, the MPU blocks reconstruct P4 and P3. Circled C denotes channel concatenation.}
 \label{fig:isu-yolo}
 \end{figure*}
 
@@ -125,7 +125,7 @@ The left panel of Fig.~\ref{fig:isa-cdu} shows the operations applied to a backb
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=0.64\textwidth]{ISA+CDU.png}
-\caption{ISA (left) associates features within horizontal and vertical groups. CDU (right) adds gated lateral detail to the nearest-neighbor output.}
+\caption{ISA (left) associates features within horizontal and vertical groups. MPU (right) adds gated lateral detail to the nearest-neighbor output.}
 \label{fig:isa-cdu}
 \end{figure*}
 
@@ -167,11 +167,11 @@ F_{\mathrm{out}}=F+\operatorname{Conv}_{1\times1}\!\left([A_{\mathrm{h}},A_{\mat
 \end{equation}
 \noindent The output convolution is initialized with zero weights, so $F_{\mathrm{out}}=F$ at initialization. For $640\times640$ inputs, the P3 and P4 grids are $80\times80$ and $40\times40$, respectively. Thus each query attends to 20 positions per branch at P3 and 10 at P4. With $d=8$, the input and output projections require $6Cd$ and $2Cd$ weights, respectively, and local mixing adds $9(6d)$ depthwise weights. At the two stages ($C=64$ and $C=128$), ISA adds 13,152 weights in total.
 
-\subsection{Mean-Preserving Cell Detail Upsampling}
-Follow the two paths in the right panel of Fig.~\ref{fig:isa-cdu}. The upper path copies a coarse feature $X$ to give the base $N$. The lower path uses the aligned lateral feature $L$ to compute a signed correction at each fine position. Where the lateral feature is constant within a cell, the correction vanishes. Where a boundary crosses a cell, positions on opposite sides can receive different corrections.
+\subsection{Mean-Preserving Upsampling}
+Follow the two paths in the right panel of Fig.~\ref{fig:isa-cdu}. The upper path copies a coarse feature $X$ to give the base $N$. The lower path uses the aligned lateral feature $L$ to compute a signed correction at each fine position. Where the lateral feature is constant within a block, the correction vanishes. Where a boundary crosses a block, positions on opposite sides can receive different corrections.
 
-\subsubsection{Within-Cell Detail Extraction}
-With the batch dimension omitted, let $X\in\mathbb{R}^{C_x\times H\times W}$ be the coarse feature and $L\in\mathbb{R}^{C_l\times2H\times2W}$ the aligned lateral feature. Denote nearest-neighbor upsampling by a factor of two as $U_2$ and average pooling over nonoverlapping $2\times2$ cells as $D_2$. The base is $N=U_2(X)$. A bias-free $1\times1$ projection $W_l$ maps $L$ to $g=4$ detail channels. Subtracting the mean $M$ from the four positions of each cell gives the detail map $D$ as
+\subsubsection{Local Detail Extraction}
+With the batch dimension omitted, let $X\in\mathbb{R}^{C_x\times H\times W}$ be the coarse feature and $L\in\mathbb{R}^{C_l\times2H\times2W}$ the aligned lateral feature. Denote nearest-neighbor upsampling by a factor of two as $U_2$ and average pooling over nonoverlapping $2\times2$ blocks as $D_2$. The base is $N=U_2(X)$. A bias-free $1\times1$ projection $W_l$ maps $L$ to $g=4$ detail channels. Subtracting the mean $M$ from the four positions of each block gives the detail map $D$ as
 \begin{align}
 Z &= W_l L,\notag\\
 M &= D_2(Z),\notag\\
@@ -179,9 +179,9 @@ U &= U_2(M),\notag\\
 D &= Z-U.
 \label{eq:cell-detail}
 \end{align}
-\noindent Since $D_2(U_2(M))=M$, this subtraction gives $D_2(D)=0$. The residual $D$ has size $g\times2H\times2W$, and it retains the signed deviation of each position from its cell mean.
+\noindent Since $D_2(U_2(M))=M$, this subtraction gives $D_2(D)=0$. The residual $D$ has size $g\times2H\times2W$, and it retains the signed deviation of each position from its block mean.
 
-\subsubsection{Cell-Wise Gate}
+\subsubsection{Block-Wise Gate}
 The amount of transferred detail depends on the coarse response and the lateral feature. A bias-free $1\times1$ projection $W_c$ maps $X$ to $g$ channels, so the projected feature $S$ can be compared with the lateral mean $M$ at each coarse position. The gate $G$ is computed from the two descriptors and their element-wise absolute difference $\Delta$ as
 \begin{align}
 S &= W_c X,\notag\\
@@ -189,7 +189,7 @@ S &= W_c X,\notag\\
 G &= \sigma\!\left(W_g[S,M,\Delta]+b_g\right).
 \label{eq:cell-gate}
 \end{align}
-\noindent Here $W_g$ projects the $3g$ concatenated channels to $g$ with a $1\times1$ convolution, $b_g$ is its bias, and $\sigma$ is the sigmoid function. The gate $G\in(0,1)^{g\times H\times W}$ contains a weight for each detail channel and coarse cell. Applying $U_2$ to $G$ shares each weight across the four positions of its cell.
+\noindent Here $W_g$ projects the $3g$ concatenated channels to $g$ with a $1\times1$ convolution, $b_g$ is its bias, and $\sigma$ is the sigmoid function. The gate $G\in(0,1)^{g\times H\times W}$ contains a weight for each detail channel and coarse spatial location. Applying $U_2$ to $G$ shares each weight across the four positions of the corresponding block.
 
 \subsubsection{Mean-Preserving Reconstruction}
 A bias-free $1\times1$ projection $W_p$ maps the gated detail back to $C_x$ channels. The output $Y\in\mathbb{R}^{C_x\times2H\times2W}$ is
@@ -197,15 +197,15 @@ A bias-free $1\times1$ projection $W_p$ maps the gated detail back to $C_x$ chan
 Y=N+W_p\!\left(D\odot U_2(G)\right),
 \label{eq:cell-output}
 \end{equation}
-\noindent where $\odot$ denotes element-wise multiplication. Within a cell, the gate is spatially constant and $W_p$ is linear. Averaging the four output positions therefore gives
+\noindent where $\odot$ denotes element-wise multiplication. Within each block, the gate is spatially constant and $W_p$ is linear. Averaging the four output positions therefore gives
 \begin{align}
 D_2(Y) &= X+W_p\!\left(G\odot D_2(D)\right)\notag\\
        &= X.
 \label{eq:cell-mean-preservation}
 \end{align}
-\noindent Equation~\eqref{eq:cell-mean-preservation} holds in exact arithmetic for the CDU output before lateral concatenation. The same gate and linear projection act at all four positions, so the four corrections sum to zero independently in each output channel. At initialization $W_p=0$, so the module starts from the nearest-neighbor output $N$.
+\noindent Equation~\eqref{eq:cell-mean-preservation} holds in exact arithmetic for the MPU output before lateral concatenation. The same gate and linear projection act at all four positions, so the four corrections sum to zero independently in each output channel. At initialization $W_p=0$, so the module starts from the nearest-neighbor output $N$.
 
-The three bias-free projections and the gate require $g(2C_x+C_l)+3g^2+g$ parameters per CDU. At the P5-to-P4 and P4-to-P3 stages, $(C_x,C_l)$ equals $(256,128)$ and $(128,64)$, respectively. The two CDUs add 3,944 parameters, bringing the total addition of ISA and CDU to 17,096 parameters over YOLOv8n.
+The three bias-free projections and the gate require $g(2C_x+C_l)+3g^2+g$ parameters per MPU module. At the P5-to-P4 and P4-to-P3 stages, $(C_x,C_l)$ equals $(256,128)$ and $(128,64)$, respectively. The two MPU modules add 3,944 parameters, bringing the total addition of ISA and MPU to 17,096 parameters over YOLOv8n.
 
 \section{Experimental Evaluation}
 \label{sec:experimental-setup}
@@ -253,7 +253,7 @@ DETR-R50~\cite{carion2020detr} & 41.28 & 77.3 & \textbf{97.7} & 94.5 & \underlin
 Deformable DETR-R50~\cite{zhu2021deformable} & 39.8 & 158.7 & 93.7 & \textbf{97.8} & \textbf{96.8} & 64.3 & 49 \\
 Faster R-CNN (R50)~\cite{ren2015faster} & 41.1 & 181.5 & \underline{95.7} & \textbf{97.8} & 96.1 & 64.7 & 66 \\
 YOLOv8n~\cite{ultralytics2023} & 3.01 & 8.1 & 89.4 & 81.1 & 90.5 & 58.4 & 554 \\
-ISU-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \underline{66.8} & 454 \\
+SAMP-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \underline{66.8} & 454 \\
 \bottomrule
 \end{tabular*}
 \par\smallskip
@@ -268,7 +268,7 @@ ISU-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \underl
 \end{figure*}
 
 \textit{Training and checkpoint selection.}
-ISU-YOLO is trained in Ultralytics 8.4.140 on an RTX 3090 using $640\times640$ images and compatible weights from the pretrained \texttt{yolov8n.pt} checkpoint. The training recipe uses batch size 16, a maximum of 300 epochs, early-stopping patience of 80 epochs, and automatic optimizer selection. We evaluate the checkpoint with the highest validation mAP50--95 from seed~6. The other Ultralytics detectors use the corresponding pretrained model weights. RT-DETR-R18 uses the RT-DETRv2 training and evaluation pipeline with a COCO-pretrained R18 checkpoint and batch size 2. The MMDetection baselines use the corresponding COCO-pretrained weights, batch size 2, and a 300-epoch schedule, with checkpoints selected by validation COCO box mAP. The COCO-format test is run with framework-specific preprocessing. RT-DETRv2 uses $640\times640$ at evaluation. The MMDetection configurations retain aspect-ratio-preserving resize to fit within $1333\times800$. Table~\ref{tab:comparison} reports the available detector runs on the same image-level test partition.
+SAMP-YOLO is trained in Ultralytics 8.4.140 on an RTX 3090 using $640\times640$ images and compatible weights from the pretrained \texttt{yolov8n.pt} checkpoint. The training recipe uses batch size 16, a maximum of 300 epochs, early-stopping patience of 80 epochs, and automatic optimizer selection. We evaluate the checkpoint with the highest validation mAP50--95 from seed~6. The other Ultralytics detectors use the corresponding pretrained model weights. RT-DETR-R18 uses the RT-DETRv2 training and evaluation pipeline with a COCO-pretrained R18 checkpoint and batch size 2. The MMDetection baselines use the corresponding COCO-pretrained weights, batch size 2, and a 300-epoch schedule, with checkpoints selected by validation COCO box mAP. The COCO-format test is run with framework-specific preprocessing. RT-DETRv2 uses $640\times640$ at evaluation. The MMDetection configurations retain aspect-ratio-preserving resize to fit within $1333\times800$. Table~\ref{tab:comparison} reports the available detector runs on the same image-level test partition.
 
 \textit{Model complexity.}
 Parameter and FLOP counts refer to the detector with a $640\times640$ input. FPS is the forward-pass throughput of the detector with FP32 precision, batch size 1, and a $640\times640$ input on an RTX 3090, measured without pre- or post-processing.
@@ -297,20 +297,20 @@ Here $P_c(r;t)$ is the interpolated precision at recall $r$. We report mAP50 at 
 
 \subsection{Comparison With Other Detectors}
 \label{sec:comparison}
-On the 81 held-out images, ISU-YOLO reaches 96.8\% mAP50 and 66.8\% mAP50--95 (Table~\ref{tab:comparison}). Relative to YOLOv8n, the gains are 6.3 and 8.4 percentage points. Under the same Ultralytics reporting rule, precision increases from 89.4\% to 91.0\% and recall from 81.1\% to 97.7\%. The improvement therefore extends beyond the single confidence operating point used to report precision and recall.
+On the 81 held-out images, SAMP-YOLO reaches 96.8\% mAP50 and 66.8\% mAP50--95 (Table~\ref{tab:comparison}). Relative to YOLOv8n, the gains are 6.3 and 8.4 percentage points. Under the same Ultralytics reporting rule, precision increases from 89.4\% to 91.0\% and recall from 81.1\% to 97.7\%. The improvement therefore extends beyond the single confidence operating point used to report precision and recall.
 
-The two panels of Fig.~\ref{fig:fps-map} show how the comparison changes with the overlap criterion. At IoU 0.50, ISU-YOLO ties Deformable DETR-R50 at 96.8\%. Across the ten IoU thresholds, RT-DETR-R18 leads at 67.7\%, 0.9 points above ISU-YOLO. ISU-YOLO uses 3.02~M parameters against 20.09~M for RT-DETR-R18 and runs at 454 versus 146 FPS. Its cost relative to YOLOv8n is a decline from 554 to 454 FPS in the same GPU forward benchmark. These measurements exclude camera transfer, preprocessing, postprocessing, and machine control. End-to-end inspection latency on the RK3588 remains to be measured.
+The two panels of Fig.~\ref{fig:fps-map} show how the comparison changes with the overlap criterion. At IoU 0.50, SAMP-YOLO ties Deformable DETR-R50 at 96.8\%. Across the ten IoU thresholds, RT-DETR-R18 leads at 67.7\%, 0.9 points above SAMP-YOLO. SAMP-YOLO uses 3.02~M parameters against 20.09~M for RT-DETR-R18 and runs at 454 versus 146 FPS. Its cost relative to YOLOv8n is a decline from 554 to 454 FPS in the same GPU forward benchmark. These measurements exclude camera transfer, preprocessing, postprocessing, and machine control. End-to-end inspection latency on the RK3588 remains to be measured.
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{compare.png}
-\caption{Boxes for six selected frames. The first column shows the annotations and the last shows ISU-YOLO. Rows 1--4 are test images. Rows 5--6 are training examples of fabric-edge openings.}
+\caption{Boxes for six selected frames. The first column shows the annotations and the last shows SAMP-YOLO. Rows 1--4 are test images. Rows 5--6 are training examples of fabric-edge openings.}
 \label{fig:detection-comparison}
 \end{figure*}
 
 \subsection{Ablation Study}
 \label{sec:ablation}
-Table~\ref{tab:ablation} compares four configurations on the same images. The reported training seeds are 14 for YOLOv8n, 6 for ISA alone, 4 for CDU alone, and 6 for ISU-YOLO. Across these runs, mAP50--95 increases from 58.4\% for the baseline to 64.1\% with ISA alone and 62.5\% with CDU alone. The full configuration gives the highest overall mAP50 and mAP50--95. The class-level results show why these aggregate scores require a closer look.
+Table~\ref{tab:ablation} compares four configurations on the same images. The reported training seeds are 14 for YOLOv8n, 6 for ISA alone, 4 for MPU alone, and 6 for SAMP-YOLO. Across these runs, mAP50--95 increases from 58.4\% for the baseline to 64.1\% with ISA alone and 62.5\% with MPU alone. The full configuration gives the highest overall mAP50 and mAP50--95. The class-level results show why these aggregate scores require a closer look.
 
 \begin{table*}[!t]
 \caption{Component ablation results on the image-level test split. Bold and underlined entries denote the best and second-best accuracy values.}
@@ -327,24 +327,24 @@ Model & Params (M) & FLOPs (G) & mAP50 & mAP50--95 & AP50 & AP50--95 & AP50 & AP
 \midrule
 YOLOv8n & 3.01 & 8.1 & 90.5 & 58.4 & 98.2 & 62.7 & 82.8 & 52.7 & \underline{90.4} & 59.7 \\
 + ISA & 3.02 & 8.2 & 93.0 & \underline{64.1} & \underline{98.4} & \underline{64.6} & \underline{98.4} & \textbf{72.3} & 82.2 & 55.2 \\
-+ CDU & 3.01 & 8.1 & \underline{94.0} & 62.5 & 97.2 & 62.6 & 93.3 & 63.3 & \textbf{91.6} & \underline{61.5} \\
-ISU-YOLO & 3.02 & 8.2 & \textbf{96.8} & \textbf{66.8} & \textbf{99.4} & \textbf{64.8} & \textbf{99.5} & \underline{71.4} & \textbf{91.6} & \textbf{64.3} \\
++ MPU & 3.01 & 8.1 & \underline{94.0} & 62.5 & 97.2 & 62.6 & 93.3 & 63.3 & \textbf{91.6} & \underline{61.5} \\
+SAMP-YOLO & 3.02 & 8.2 & \textbf{96.8} & \textbf{66.8} & \textbf{99.4} & \textbf{64.8} & \textbf{99.5} & \underline{71.4} & \textbf{91.6} & \textbf{64.3} \\
 \bottomrule
 \end{tabular*}
 \par\smallskip
 \renewcommand{\arraystretch}{1.0}
 \end{table*}
 
-The largest difference for ISA alone occurs on vertical defects, whose AP50--95 rises from 52.7\% to 72.3\%. The horizontal change is smaller, from 62.7\% to 64.6\%, and hole AP50--95 falls from 59.7\% to 55.2\%. With CDU alone, hole AP50--95 reaches 61.5\%, while horizontal AP50--95 stays within 0.1 point of the baseline. The observed changes depend on both the class and the overlap criterion.
+The largest difference for ISA alone occurs on vertical defects, whose AP50--95 rises from 52.7\% to 72.3\%. The horizontal change is smaller, from 62.7\% to 64.6\%, and hole AP50--95 falls from 59.7\% to 55.2\%. With MPU alone, hole AP50--95 reaches 61.5\%, while horizontal AP50--95 stays within 0.1 point of the baseline. The observed changes depend on both the class and the overlap criterion.
 
-The two seed-6 runs offer the closest comparison for adding CDU to an ISA backbone. With CDU, hole AP50 rises from 82.2\% to 91.6\% and hole AP50--95 rises from 55.2\% to 64.3\% in the full configuration. Vertical AP50--95 declines from 72.3\% to 71.4\%. These results are consistent with a benefit for hole localization, although AP depends on both box overlap and score ranking. The table contains one run per configuration and only 12 vertical defects and 19 holes in the test set. Matched repetitions are needed to estimate how much of each difference persists across training seeds.
+The two seed-6 runs offer the closest comparison for adding MPU to an ISA backbone. With MPU, hole AP50 rises from 82.2\% to 91.6\% and hole AP50--95 rises from 55.2\% to 64.3\% in the full configuration. Vertical AP50--95 declines from 72.3\% to 71.4\%. These results are consistent with a benefit for hole localization, although AP depends on both box overlap and score ranking. The table contains one run per configuration and only 12 vertical defects and 19 holes in the test set. Matched repetitions are needed to estimate how much of each difference persists across training seeds.
 
 \subsection{Qualitative and Error Analysis}
 \label{sec:error-analysis}
-Table~\ref{tab:category-results} shows that the hole class has the lowest precision (81.6\%) and AP50 (91.6\%) for ISU-YOLO. Its AP50--95 is 64.3\%, compared with 64.8\% for horizontal defects and 71.4\% for vertical defects. The test set contains 19 holes and 12 vertical defects, so these figures describe the observed test split and provide limited evidence about a general class ranking.
+Table~\ref{tab:category-results} shows that the hole class has the lowest precision (81.6\%) and AP50 (91.6\%) for SAMP-YOLO. Its AP50--95 is 64.3\%, compared with 64.8\% for horizontal defects and 71.4\% for vertical defects. The test set contains 19 holes and 12 vertical defects, so these figures describe the observed test split and provide limited evidence about a general class ranking.
 
 \begin{table}[!htbp]
-\caption{ISU-YOLO test results by class. P, R, and AP are in percent.}
+\caption{SAMP-YOLO test results by class. P, R, and AP are in percent.}
 \label{tab:category-results}
 \centering
 \footnotesize
@@ -361,13 +361,13 @@ Overall & 91 & 91.0 & 97.7 & 96.8 & 66.8 \\
 \bottomrule
 \end{tabular*}
 \end{table}
-Fig.~\ref{fig:detection-comparison} permits a same-frame comparison against the annotation in its first column. In test row 2, both YOLOv8n and ISU-YOLO detect the crossing horizontal and vertical defects near the right edge. In test row 3, both recover the length of the vertical defect, but the YOLOv8n box includes a wider strip of intact fabric. The ISU-YOLO box more closely follows the annotated width. In test row 4, YOLOv8n places two overlapping boxes on one vertical trace, whereas ISU-YOLO displays a single box. Rows 5 and 6 show edge openings in training images and illustrate how the appearance of a hole changes with the visible fabric boundary.
+Fig.~\ref{fig:detection-comparison} permits a same-frame comparison against the annotation in its first column. In test row 2, both YOLOv8n and SAMP-YOLO detect the crossing horizontal and vertical defects near the right edge. In test row 3, both recover the length of the vertical defect, but the YOLOv8n box includes a wider strip of intact fabric. The SAMP-YOLO box more closely follows the annotated width. In test row 4, YOLOv8n places two overlapping boxes on one vertical trace, whereas SAMP-YOLO displays a single box. Rows 5 and 6 show edge openings in training images and illustrate how the appearance of a hole changes with the visible fabric boundary.
 
 Review of two additional held-out frames identifies limitations of the full model. At one fabric-edge opening, two displayed predictions extend into intact fabric beyond the annotation. In another frame, an annotated dark interior hole has no displayed prediction. These are distinct errors at the visualization operating point. The first concerns box extent and duplication, and the second concerns detection of an instance. They help interpret the lower hole precision and recall in Table~\ref{tab:category-results}, although two selected frames cannot establish how often either error occurs.
 
 \section{Conclusion}
 \label{sec:conclusion}
-On-machine images of circular knitting pose two linked localization problems. A faint defect may have to be followed over a long distance, yet its transverse boundary may be only a few pixels from intact fabric. The installed prototype supplies motion-triggered inspection and illuminated images of the moving fabric. ISU-YOLO associates distant responses through ISA at P3 and P4 and uses CDU to distinguish finer positions while preserving each coarse-cell mean. On 81 held-out images with 91 instances, the 3.02-million-parameter model achieves 96.8\% mAP50 and 66.8\% mAP50--95. The comparison images show tighter boxes on individual vertical traces, while missed and imprecisely bounded holes remain concerns. Evaluation across fabric rolls and production sessions, including defect-free footage, is needed to establish generalization and the frequency of false alarms during continuous inspection.
+On-machine images of circular knitting pose two linked localization problems. A faint defect may have to be followed over a long distance, yet its transverse boundary may be only a few pixels from intact fabric. The installed prototype supplies motion-triggered inspection and illuminated images of the moving fabric. SAMP-YOLO associates distant responses through ISA at P3 and P4 and uses MPU to distinguish finer positions while preserving the coarse response as the mean of each $2\times2$ output block. On 81 held-out images with 91 instances, the 3.02-million-parameter model achieves 96.8\% mAP50 and 66.8\% mAP50--95. The comparison images show tighter boxes on individual vertical traces, while missed and imprecisely bounded holes remain concerns. Evaluation across fabric rolls and production sessions, including defect-free footage, is needed to establish generalization and the frequency of false alarms during continuous inspection.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
