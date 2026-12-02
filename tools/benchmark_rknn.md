@@ -2,6 +2,8 @@
 
 在 PC 上用 RKNN-Toolkit2 加载**实际部署的 `.rknn` 文件**，通过 USB/ADB 连接 RK3566，调用官方 `eval_perf()` 获取板端模型运行耗时。脚本不执行读图、缩放、检测框解码、NMS 或绘图，也不重新转换模型。
 
+如需测试集 P、R 和 mAP，见 [RK3566 上评估 RKNN 模型精度](../docs/rk3566-rknn-accuracy.md)，其中有从 `.pt` 导出到板端运行的完整命令。
+
 ## 1. 准备连接
 
 - 在支持的 Linux PC 环境中安装 RKNN-Toolkit2，优先沿用模型转换时的 SDK 版本。Windows 可使用按官方教程配置的 WSL 或 Linux 虚拟机；USB 设备必须实际接入该环境。
