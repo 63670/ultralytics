@@ -98,6 +98,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     inputs.add_argument("--weights", "--checkpoint", dest="checkpoint", type=Path,
                         help="Trained model checkpoint.")
     inputs.add_argument("--predictions", type=Path, help="Existing COCO detection-results JSON.")
+    inputs.add_argument("--yolo-val-json", type=Path, help="Existing Ultralytics validation predictions.json.")
     parser.add_argument("--dataset", help="pingwen, bdfd9_v3, or an existing COCO dataset directory.")
     parser.add_argument("--ann-file", type=Path, help="Override the COCO annotation file or select another split.")
     parser.add_argument("--output", type=Path, help="Override the metrics TSV path.")
@@ -114,6 +115,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--draw-conf", type=float, default=0.25, help="Display threshold (default: 0.25).")
     parser.add_argument("--draw-max-det", type=int, default=16, help="Maximum boxes drawn per image (default: 16).")
     args = parser.parse_args(argv)
+    if args.yolo_val_json:
+        args.predictions = args.yolo_val_json
     try:
         if args.checkpoint:
             args.checkpoint = args.checkpoint.expanduser()
@@ -226,6 +229,28 @@ def run_coco(ground_truth, predictions: list[dict]):
     return evaluator
 
 
+def align_yolo_val_predictions(ground_truth, predictions: list[dict]) -> list[dict]:
+    """Resolve validator filenames to COCO IDs without trusting filename stems as numeric IDs."""
+    if not isinstance(predictions, list):
+        raise ValueError("--yolo-val-json must contain an Ultralytics detection-results list.")
+    if 0 in ground_truth.cats:
+        raise ValueError("Ultralytics validation JSON requires one-based custom COCO category IDs.")
+    ids_by_filename = defaultdict(list)
+    for image_id, image in ground_truth.imgs.items():
+        ids_by_filename[PureWindowsPath(image["file_name"]).name].append(image_id)
+
+    aligned = []
+    for row in predictions:
+        filename = row.get("file_name")
+        if not isinstance(filename, str) or not filename:
+            raise ValueError("Ultralytics validation predictions must include file_name in each record.")
+        ids = ids_by_filename.get(PureWindowsPath(filename).name, [])
+        if len(ids) != 1:
+            raise ValueError(f"Prediction filename must identify one image in the selected split: {filename}")
+        aligned.append({**row, "image_id": ids[0]})
+    return aligned
+
+
 def operating_point(evaluator, iou50: int, area: int, confidence: float | None):
     """Sweep shared score thresholds using COCO matches before precision interpolation."""
     params = evaluator.params
@@ -312,6 +337,8 @@ def evaluate_main(argv) -> int:
     ground_truth = COCO(str(args.ann_file))
     if args.predictions:
         predictions = json.loads(args.predictions.read_text(encoding="utf-8"))
+        if args.yolo_val_json:
+            predictions = align_yolo_val_predictions(ground_truth, predictions)
     else:
         predictions = native_predictions(args, ground_truth)
     rows = report(run_coco(ground_truth, predictions), ground_truth, args.confidence)

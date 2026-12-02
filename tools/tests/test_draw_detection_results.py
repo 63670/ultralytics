@@ -7,10 +7,12 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from PIL import Image
 
+from tools.evaluate_detection_metrics import align_yolo_val_predictions
 from tools.evaluate_detection_metrics import draw_main as main
 from tools.evaluate_detection_metrics import main as evaluate
 from tools.evaluate_detection_metrics import parse_args
@@ -206,6 +208,20 @@ class DrawDetectionResultsTests(unittest.TestCase):
         self.assertEqual(args.backend, "rtdetrv2")
         self.assertEqual(args.ann_file, annotation)
         self.assertEqual(args.config, config)
+
+    def test_yolo_val_json_uses_filenames_even_when_numeric_ids_exist(self):
+        ground_truth = SimpleNamespace(cats={1: {"name": "hole"}},
+                                      imgs={1: {"file_name": "test/images/two.jpg"},
+                                            2: {"file_name": "test/images/1.jpg"}})
+        source = [{"file_name": "1.jpg", "image_id": 1, "category_id": 1, "score": 0.8}]
+        self.assertEqual(align_yolo_val_predictions(ground_truth, source)[0]["image_id"], 2)
+        self.assertEqual(source[0]["image_id"], 1)
+        ground_truth.imgs[3] = {"file_name": "test/images/nested/1.jpg"}
+        with self.assertRaisesRegex(ValueError, "must identify one image"):
+            align_yolo_val_predictions(ground_truth, source)
+        ground_truth.cats = {0: {"name": "hole"}}
+        with self.assertRaisesRegex(ValueError, "one-based"):
+            align_yolo_val_predictions(ground_truth, source)
 
     @unittest.skipUnless(importlib.util.find_spec("pycocotools"), "COCO evaluation dependency is missing")
     def test_metrics_and_drawing_share_predictions_and_keep_separate_thresholds(self):

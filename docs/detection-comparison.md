@@ -22,6 +22,14 @@ python "$EVAL" --dataset pingwen \
 
 原生推理支持 Ultralytics、MMDetection 和 RT-DETRv2。RT-DETRv2 R18 的已知训练目录可自动使用共享 R18 配置，其他运行可通过 `--repo` 和 `--config` 指定。已有 COCO 预测文件时，将 `--weights` 换为 `--predictions /path/to/predictions.json`。需要完全指定输入时，也可沿用 `--checkpoint`、`--backend`、`--config`、`--ann-file`、`--img-folder` 和 `--output`。
 
+要复核 `yolo detect val ... save_json=True` 的结果，可用 `--yolo-val-json` 直接读取保存的预测。脚本按文件名对齐 COCO 图像 ID，并保留验证器导出的坐标、置信度和类别 ID。自定义数据集使用类别 ID 从 1 开始的 COCO 标注。重名或找不到图像时会报错。
+
+```bash
+python tools/evaluate_detection_metrics.py --dataset bdfd9_v3 \
+  --yolo-val-json runs/detect/val/predictions.json \
+  --output runs/detect/val/coco_metrics.tsv
+```
+
 ## 只绘图
 
 `tools/evaluate_detection_metrics.py draw` 默认遍历训练、验证和测试集。两种 YOLO 图像目录布局均可用，包括 `images/train` 和 `train/images` 风格。可传 `--splits test` 只画测试集。每张图只输出一张原分辨率的带框 PNG。将下面示例的权重路径换成自己模型的 `best.pt`，脚本会从权重读取类别名。
