@@ -262,13 +262,6 @@ SAMP-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \under
 \renewcommand{\arraystretch}{1.0}
 \end{table*}
 
-\begin{figure*}[!t]
-\centering
-\includegraphics[width=\textwidth]{fps_vs_mAP.png}
-\caption{RTX 3090 forward throughput versus Pingwen test mAP@50 (left) and mAP@50:95 (right). Each point represents one detector from Table~\ref{tab:comparison}.}
-\label{fig:fps-map}
-\end{figure*}
-
 \textit{Training and checkpoint selection.}
 SAMP-YOLO is trained in Ultralytics 8.4.140 on an RTX 3090 using $640\times640$ images and compatible weights from the pretrained \texttt{yolov8n.pt} checkpoint. The training recipe uses batch size 16, a maximum of 300 epochs, early-stopping patience of 80 epochs, and automatic optimizer selection. We evaluate the checkpoint with the highest validation mAP@50:95 from seed~6. The other Ultralytics detectors use the corresponding pretrained model weights. RT-DETR-R18 uses the RT-DETRv2 training and evaluation pipeline with a COCO-pretrained R18 checkpoint and batch size 2. The MMDetection baselines use the corresponding COCO-pretrained weights, batch size 2, and a 300-epoch schedule, with checkpoints selected by validation COCO box mAP. The COCO-format test is run with framework-specific preprocessing. RT-DETRv2 uses $640\times640$ at evaluation. The MMDetection configurations retain aspect-ratio-preserving resize to fit within $1333\times800$. Table~\ref{tab:comparison} reports the detector results on the same image-level Pingwen test partition.
 
@@ -301,7 +294,7 @@ Here $P_c(r;t)$ is the interpolated precision at recall $r$. We report mAP@50 at
 \label{sec:comparison}
 On the 81 held-out images, SAMP-YOLO reaches 96.8\% mAP@50 and 66.8\% mAP@50:95 (Table~\ref{tab:comparison}). Relative to YOLOv8n, the gains are 6.3 and 8.4 percentage points. Under the same Ultralytics reporting rule, precision increases from 89.4\% to 91.0\% and recall from 81.1\% to 97.7\%. The improvement therefore extends beyond the single confidence operating point used to report precision and recall.
 
-The two panels of Fig.~\ref{fig:fps-map} show how the comparison changes with the overlap criterion. At IoU 0.50, SAMP-YOLO ties Deformable DETR-R50 at 96.8\%. Across the ten IoU thresholds, RT-DETR-R18 leads at 67.7\%, 0.9 points above SAMP-YOLO. SAMP-YOLO uses 3.02~M parameters against 20.09~M for RT-DETR-R18 and runs at 454 versus 146 FPS. Its cost relative to YOLOv8n is a decline from 554 to 454 FPS in the same GPU forward benchmark. These measurements exclude camera transfer, preprocessing, postprocessing, and machine control. End-to-end inspection latency on the RK3588 remains to be measured.
+The rankings in Table~\ref{tab:comparison} vary with the overlap criterion. At IoU 0.50, SAMP-YOLO ties Deformable DETR-R50 at 96.8\%. Across the ten IoU thresholds, RT-DETR-R18 leads at 67.7\%, 0.9 points above SAMP-YOLO. SAMP-YOLO uses 3.02~M parameters against 20.09~M for RT-DETR-R18 and runs at 454 versus 146 FPS. YOLOv8n achieves the highest throughput in the same GPU forward benchmark. These measurements exclude camera transfer, preprocessing, postprocessing, and machine control. End-to-end inspection latency on the RK3588 remains to be measured.
 
 \subsection{Generalization Evaluation on BDFD9\_v3}
 \label{sec:bdfd9}
