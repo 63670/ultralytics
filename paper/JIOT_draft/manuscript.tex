@@ -319,7 +319,7 @@ Table~\ref{tab:bdfd-overall} reports the aggregate accuracy, model complexity, a
 \toprule
 Model & Params (M) & GFLOPs & P (\%) & R (\%) & mAP@50 (\%) & mAP@50:95 (\%) & \shortstack[r]{FPS\\(RTX 3090)} \\
 \midrule
-YOLOv8n & 3.01 & 8.10$^{\ast}$ & 87.56 & 81.20 & 84.08 & 43.74 & \textbf{552.24} \\
+YOLOv8n & 3.01 & 8.09 & 91.24 & 81.38 & 85.41 & 44.36 & \textbf{552.92} \\
 YOLOv9t & \textbf{1.97} & 7.60$^{\ast}$ & 86.47 & 80.65 & 85.41 & 44.56 & 289.15 \\
 YOLOv10n & 2.27 & 6.60$^{\ast}$ & 82.23 & 76.34 & 82.47 & 42.97 & 520.40 \\
 YOLO11n & 2.58 & 6.40$^{\ast}$ & \textbf{92.59} & 81.61 & 85.86 & 44.83 & 460.75 \\
@@ -336,7 +336,7 @@ SAMP-YOLO (ours) & 3.02 & 8.20 & 89.01 & 87.06 & 89.03 & 46.73 & 445.96 \\
 \end{table*}
 
 \begin{table*}[!t]
-\caption{Per-class detector AP (\%) on the BDFD9\_v3 test set. Baseline scores are from the earlier evaluation. Bold marks the best reported value per class and panel.}
+\caption{Per-class detector AP (\%) on the BDFD9\_v3 test set. YOLOv8n and SAMP-YOLO use the updated evaluation. Other scores are from the earlier evaluation. Bold marks the best reported value per class and panel.}
 \label{tab:bdfd-class}
 \centering
 \footnotesize
@@ -349,11 +349,11 @@ Model & DropStitch & Hole & \shortstack[r]{Horizontal\\LineMark} & Knot & Oil Sp
 \midrule
 Ground-truth instances & 14 & 15 & 15 & 15 & 14 & 15 & 15 & 33 & 26 \\
 \addlinespace[2pt]
-YOLOv8n & 92.08 & 84.36 & 92.50 & 64.16 & 88.90 & 99.57 & 92.61 & \textbf{84.95} & 65.58 \\
+YOLOv8n & \textbf{100.00} & 83.40 & 83.63 & 81.79 & 82.84 & \textbf{100.00} & 93.07 & 68.62 & 75.37 \\
 YOLOv9t & \textbf{100.00} & 64.48 & 99.13 & 77.47 & 86.07 & 97.41 & \textbf{100.00} & 69.31 & 77.59 \\
 YOLOv10n & 94.95 & 75.76 & 80.34 & 65.63 & 86.75 & 96.37 & 84.55 & 68.53 & 71.44 \\
 YOLO11n & \textbf{100.00} & 70.21 & 93.07 & 53.73 & 92.08 & \textbf{100.00} & \textbf{100.00} & 76.25 & 79.21 \\
-YOLO12n & \textbf{100.00} & 76.01 & 93.32 & 62.53 & 87.12 & 99.57 & \textbf{100.00} & 79.49 & 70.16 \\
+YOLO12n & \textbf{100.00} & 76.01 & 93.32 & 62.53 & 87.12 & 99.57 & \textbf{100.00} & \textbf{79.49} & 70.16 \\
 YOLO26n & \textbf{100.00} & 71.93 & 83.10 & 79.66 & 95.66 & 98.37 & 85.05 & 75.17 & 70.37 \\
 DETR-R50 & \textbf{100.00} & 76.72 & \textbf{100.00} & 82.19 & \textbf{100.00} & \textbf{100.00} & \textbf{100.00} & 73.48 & 68.29 \\
 Deformable DETR-R50 & 98.60 & 83.43 & \textbf{100.00} & 82.96 & \textbf{100.00} & 99.57 & \textbf{100.00} & 67.61 & 73.31 \\
@@ -366,12 +366,12 @@ SAMP-YOLO (ours) & 99.01 & 79.35 & 99.57 & \textbf{83.35} & 85.15 & \textbf{100.
 \multicolumn{10}{@{}l}{\textit{(b) AP@50:95}} \\
 Model & DropStitch & Hole & \shortstack[r]{Horizontal\\LineMark} & Knot & Oil Spot & Setup & Slub & \shortstack[r]{Vertical\\LineMark} & Yarn Dust \\
 \midrule
-YOLOv8n & 45.09 & 32.31 & 40.34 & 21.44 & 69.03 & 64.30 & 48.83 & \textbf{36.84} & 27.01 \\
+YOLOv8n & 56.90 & 30.99 & 39.05 & \textbf{28.30} & 66.57 & 65.13 & 49.73 & 31.34 & 31.22 \\
 YOLOv9t & 54.74 & 26.29 & 46.08 & 25.26 & 72.83 & 58.51 & 47.04 & 29.93 & 34.06 \\
 YOLOv10n & \textbf{57.06} & 27.12 & 39.75 & 21.67 & 67.37 & 60.88 & 43.64 & 28.76 & 31.25 \\
 YOLO11n & 54.94 & 29.35 & 50.08 & 17.15 & 72.36 & 58.90 & 46.67 & 28.16 & 37.38 \\
-YOLO12n & 51.80 & 31.38 & 44.48 & 20.42 & 70.90 & 63.47 & 50.44 & 35.34 & 31.10 \\
-YOLO26n & 49.83 & 31.68 & 49.75 & \textbf{27.03} & 79.14 & 61.29 & 46.35 & 33.97 & 24.11 \\
+YOLO12n & 51.80 & 31.38 & 44.48 & 20.42 & 70.90 & 63.47 & 50.44 & \textbf{35.34} & 31.10 \\
+YOLO26n & 49.83 & 31.68 & 49.75 & 27.03 & 79.14 & 61.29 & 46.35 & 33.97 & 24.11 \\
 DETR-R50 & 55.31 & 21.93 & 53.77 & 24.68 & 89.98 & 55.89 & \textbf{52.28} & 32.76 & 17.10 \\
 Deformable DETR-R50 & 54.23 & 29.79 & 58.49 & 22.00 & 88.29 & \textbf{65.19} & 48.82 & 24.26 & 26.18 \\
 Faster R-CNN-R50 & 47.67 & 31.48 & 35.29 & 18.83 & 73.27 & 57.26 & 40.87 & 28.47 & 28.62 \\
@@ -382,9 +382,9 @@ SAMP-YOLO (ours) & 54.03 & 28.11 & 60.70 & 26.95 & 72.11 & 60.87 & 49.45 & 33.38
 \end{tabular*}
 \end{table*}
 
-On BDFD9\_v3, SAMP-YOLO achieves 89.03\% mAP@50 and 46.73\% mAP@50:95, exceeding YOLOv8n by 4.95 and 2.99 percentage points, respectively (Table~\ref{tab:bdfd-overall}). It ranks second in mAP@50:95, 1.54 percentage points behind RT-DETRv2-R18vd, with 3.02~M parameters and a forward throughput of 445.96~FPS on the RTX 3090. Deformable DETR-R50 records the highest mAP@50 at 89.50\%, and YOLOv8n records the highest throughput at 552.24~FPS.
+On BDFD9\_v3, SAMP-YOLO achieves 89.03\% mAP@50 and 46.73\% mAP@50:95, exceeding YOLOv8n by 3.62 and 2.37 percentage points, respectively (Table~\ref{tab:bdfd-overall}). It ranks second in mAP@50:95, 1.54 percentage points behind RT-DETRv2-R18vd, with 3.02~M parameters and a forward throughput of 445.96~FPS on the RTX 3090. Deformable DETR-R50 records the highest mAP@50 at 89.50\%, and YOLOv8n records the highest throughput at 552.92~FPS.
 
-SAMP-YOLO's class-wise AP@50:95 ranges from 26.95\% for Knot to 72.11\% for Oil Spot, with 60.70\% for Horizontal LineMark and 33.38\% for Vertical LineMark (Table~\ref{tab:bdfd-class}). The baseline class-wise scores in that table were recorded during an earlier evaluation of the same test split.
+SAMP-YOLO's class-wise AP@50:95 ranges from 26.95\% for Knot to 72.11\% for Oil Spot, with 60.70\% for Horizontal LineMark and 33.38\% for Vertical LineMark (Table~\ref{tab:bdfd-class}).
 
 \begin{figure*}[!t]
 \centering
