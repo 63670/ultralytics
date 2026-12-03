@@ -36,7 +36,7 @@ python tools/evaluate_detection_metrics.py --dataset bdfd9_v3 \
 
 使用 `--weights` 时，同一个 `metrics.tsv` 的 Overall 行还会报告参数量（M）、GFLOPs、FPS 和测速设备。参数量按同一份权重经推理融合或部署转换后的模型计算。运算量和帧率沿用 [前向测速协议](torch-fps-comparison.md) 的固定方形输入、FP32、batch 1 和缓存图像，从测试划分按文件名取最多 32 张。FPS 在 50 次预热后测 5 轮，每轮 200 次前向，不计读图、预处理、数据传输和模型外的后处理。CUDA 版本使用 CUDA Event，`--device cpu` 使用 CPU 时钟。指标评估的 `--batch` 不改变测速的 batch 1。
 
-GFLOPs 是 PyTorch 已注册算子的平均估算值，乘加按 2 FLOPs 计，未注册的自定义算子不计入。比较运算量时使用相同的 PyTorch 版本和统计方式。只需要精度时可以加 `--skip-benchmark`，已有预测文件的入口直接复评精度。
+GFLOPs 在独立的无梯度前向中统计，乘加按 2 FLOPs 计。计数时关闭 PyTorch 的融合注意力路径，让计数器看到投影和注意力矩阵乘法，并用实际执行的卷积层输出尺寸补足可能漏计的卷积。FPS 在正常推理设置下单独计时。未注册的自定义算子（例如 MMCV 的可变形注意力采样和 RoIAlign）仍可能漏计。比较运算量时使用同一输入尺寸、PyTorch 版本和统计方式。只需要精度时可以加 `--skip-benchmark`，已有预测文件的入口直接复评精度。
 
 已有 `yolo detect val ... save_json=True` 的输出时，可直接用 `--yolo-val-json` 复评。对齐时，图像用文件名匹配，类别 ID 按数据集的 YOLO 类别顺序从 1 开始。使用同一权重、图像划分、评估配置和 COCO 标注时，两种入口可直接比较。论文统一使用脚本的 TSV，验证器原生打印的 Class 表采用 Ultralytics 自己的匹配和 AP 计算。
 

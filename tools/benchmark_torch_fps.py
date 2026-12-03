@@ -10,7 +10,7 @@ import math
 import platform
 import statistics
 import sys
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from pathlib import Path
 from time import perf_counter
 
@@ -177,14 +177,42 @@ def measure(forward, batches, warmup, iterations, repeat, torch, *, cuda=True):
             "fps": 1000.0 / mean, "timed_forwards": iterations * repeat}
 
 
-def count_forward_flops(forward, batches, torch):
-    """Count registered operators on the same forwards used for throughput."""
+def count_forward_flops(model, forward, batches, torch):
+    """Profile arithmetic separately from the optimized forwards timed for FPS."""
+    from torch.nn.attention import SDPBackend, sdpa_kernel
     from torch.utils.flop_counter import FlopCounterMode
 
-    with torch.inference_mode(), FlopCounterMode(display=False) as counter:
-        for batch in batches:
-            forward(batch)
-    total = counter.get_total_flops()
+    module_conv_flops = 0
+
+    def count_convolution(module, _inputs, output):
+        nonlocal module_conv_flops
+        module_conv_flops += 2 * output.numel() * (module.weight.numel() // module.out_channels)
+
+    mha = torch.backends.mha
+    with torch.inference_mode(False), torch.no_grad(), sdpa_kernel(SDPBackend.MATH), ExitStack() as restore:
+        restore.callback(mha.set_fastpath_enabled, mha.get_fastpath_enabled())
+        mha.set_fastpath_enabled(False)
+        # PyTorch 2.4's ModuleTracker tries to attach backward hooks to grad-enabled parameter views.
+        for parameter in model.parameters():
+            if parameter.requires_grad:
+                parameter.requires_grad_(False)
+                restore.callback(parameter.requires_grad_, True)
+        for module in model.modules():
+            if isinstance(module, (torch.nn.Conv1d, torch.nn.Conv2d, torch.nn.Conv3d)):
+                restore.callback(module.register_forward_hook(count_convolution).remove)
+
+        with FlopCounterMode(display=False) as counter:
+            for batch in batches:
+                forward(batch)
+
+    # Some fused backend convolution ops are missing from older PyTorch registries.
+    conv_names = {
+        "convolution", "_convolution", "cudnn_convolution", "convolution_overrideable",
+        "conv1d", "conv2d", "conv3d", "mkldnn_convolution", "_slow_conv2d_forward",
+    }
+    operations = counter.get_flop_counts().get("Global", {})
+    counted_conv_flops = sum(flops for op, flops in operations.items() if op.__name__ in conv_names)
+    total = counter.get_total_flops() + max(0, module_conv_flops - counted_conv_flops)
     if total <= 0:
         raise ValueError("The profiler did not count any forward FLOPs.")
     return total / len(batches)
@@ -205,7 +233,8 @@ def benchmark_forward(args, paths, *, count_flops=False):
             backends.cuda.matmul.allow_tf32 = backends.cudnn.allow_tf32 = backends.cudnn.benchmark = False
         try:
             model, prepare, forward = build_backend(args, torch, device)
-            with torch.inference_mode():
+            # Ordinary tensors keep dispatcher operators visible during the separate FLOP pass.
+            with torch.no_grad():
                 batches = cache_images(paths, args.imgsz, device, prepare, torch)
             result = measure(forward, batches, args.warmup, args.iterations, args.repeat, torch, cuda=cuda)
             result["parameters_after_conversion"] = sum(parameter.numel() for parameter in model.parameters())
@@ -214,7 +243,7 @@ def benchmark_forward(args, paths, *, count_flops=False):
             )
             if count_flops:
                 try:
-                    result["forward_flops"] = count_forward_flops(forward, batches, torch)
+                    result["forward_flops"] = count_forward_flops(model, forward, batches, torch)
                 except (AttributeError, ImportError, RuntimeError, TypeError, ValueError) as error:
                     result["flops_error"] = str(error)
         finally:

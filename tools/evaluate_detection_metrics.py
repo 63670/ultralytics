@@ -436,7 +436,7 @@ def append_efficiency_metrics(rows: list[list[str]], args: argparse.Namespace, g
         print(
             f"Efficiency: fused/deployed FP32 forward, batch=1, {args.imgsz}x{args.imgsz}, "
             f"{len(paths)} images, {WARMUP} warmup, {REPEAT}x{ITERATIONS} timed forwards. "
-            "GFLOPs are estimated from registered PyTorch operators."
+            "GFLOPs use a separate math-attention pass with convolution coverage checked against executed layers."
         )
     rows[0].extend(columns)
     rows[1].extend(values)

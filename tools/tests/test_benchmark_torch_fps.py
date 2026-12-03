@@ -95,7 +95,41 @@ class TorchFpsTests(unittest.TestCase):
         layer = torch.nn.Conv2d(3, 2, 1, bias=False).eval()
         batches = [torch.ones(1, 3, 4, 4), torch.ones(1, 3, 8, 8)]
         expected = 2 * 3 * 2 * (4 * 4 + 8 * 8) / 2
-        self.assertEqual(count_forward_flops(layer, batches, torch), expected)
+        self.assertEqual(count_forward_flops(layer, layer, batches, torch), expected)
+
+    def test_unregistered_convolution_is_counted_from_executed_layer(self):
+        try:
+            import torch
+            from torch.utils.flop_counter import flop_registry
+        except ImportError:
+            self.skipTest("Requires PyTorch's FLOP counter")
+        layer = torch.nn.Conv2d(4, 8, 3, groups=2, bias=False).eval()
+        image = torch.ones(1, 4, 10, 10)
+        expected = 2 * 8 * 8 * 8 * 2 * 3 * 3
+        with patch.dict(flop_registry, {}, clear=True):
+            self.assertEqual(count_forward_flops(layer, layer, [image], torch), expected)
+        self.assertTrue(layer.weight.requires_grad)
+        self.assertFalse(layer._forward_hooks)
+
+    def test_attention_counts_projections_and_both_attention_products(self):
+        try:
+            import torch
+            from torch.utils.flop_counter import FlopCounterMode  # noqa: F401
+        except ImportError:
+            self.skipTest("Requires PyTorch's FLOP counter")
+        layer = torch.nn.MultiheadAttention(16, 2, batch_first=True).eval()
+        tokens = torch.ones(1, 8, 16)
+        expected = 4 * 2 * 8 * 16 * 16 + 2 * 2 * 8 * 8 * 16
+        fastpath = torch.backends.mha.get_fastpath_enabled()
+
+        def forward(x):
+            self.assertFalse(torch.is_inference_mode_enabled())
+            self.assertFalse(layer.in_proj_weight.requires_grad)
+            return layer(x, x, x, need_weights=False)
+
+        self.assertEqual(count_forward_flops(layer, forward, [tokens], torch), expected)
+        self.assertEqual(torch.backends.mha.get_fastpath_enabled(), fastpath)
+        self.assertTrue(layer.in_proj_weight.requires_grad)
 
     def test_images_have_deterministic_order_and_limit(self):
         with tempfile.TemporaryDirectory() as directory:
