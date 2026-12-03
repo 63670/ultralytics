@@ -306,33 +306,34 @@ The two panels of Fig.~\ref{fig:fps-map} show how the comparison changes with th
 \label{sec:bdfd9}
 We use BDFD9\_v3 as a separate benchmark to examine whether SAMP-YOLO is effective on a different set of fabric images and defect categories. The protocol trains each detector on the BDFD9\_v3 training split and evaluates its checkpoint on the held-out test split, which contains 142 images and 162 annotated instances across nine classes. This experiment assesses the detector architecture under dataset-specific training.
 
-Table~\ref{tab:bdfd-overall} reports mAP@50:95 under the COCO evaluation protocol, using all object sizes and at most 100 detections per image for each category.
+Table~\ref{tab:bdfd-overall} reports mAP@50 and mAP@50:95 under the COCO protocol with all object sizes and at most 100 detections per image for each category. Precision and recall are macro-averaged across the nine classes at IoU~0.50, using the confidence threshold that maximizes macro F1 for each model.
 
-\begin{table}[!t]
-\caption{Detector mAP@50:95 on the BDFD9\_v3 test split. Bold marks the best result.}
+\begin{table*}[!t]
+\caption{Overall detector results on BDFD9\_v3. Bold marks the best value in each metric column.}
 \label{tab:bdfd-overall}
 \centering
 \small
+\setlength{\tabcolsep}{3pt}
 \renewcommand{\arraystretch}{1.04}
-\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lr@{}}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrr@{}}
 \toprule
-Model & mAP@50:95 (\%) \\
+Model & P (\%) & R (\%) & mAP@50 (\%) & mAP@50:95 (\%) \\
 \midrule
-YOLOv8n & 44.36 \\
-YOLOv9t & 44.56 \\
-YOLOv10n & 42.97 \\
-YOLO11n & 44.83 \\
-YOLO12n & 43.50 \\
-YOLO26n & 45.82 \\
-RT-DETRv2-R18vd & \textbf{48.27} \\
-DETR-R50 & 45.28 \\
-Deformable DETR-R50 & 46.36 \\
-Faster R-CNN-R50 & 40.20 \\
+YOLOv8n & 91.24 & 81.38 & 85.41 & 44.36 \\
+YOLOv9t & 86.47 & 80.65 & 85.41 & 44.56 \\
+YOLOv10n & 82.23 & 76.34 & 82.47 & 42.97 \\
+YOLO11n & \textbf{92.59} & 81.61 & 85.86 & 44.83 \\
+YOLO12n & 81.72 & 81.70 & 83.85 & 43.50 \\
+YOLO26n & 90.44 & 78.47 & 86.39 & 45.82 \\
+RT-DETRv2-R18vd & 88.21 & 86.33 & 87.86 & \textbf{48.27} \\
+DETR-R50 & 91.43 & 90.56 & 89.13 & 45.28 \\
+Deformable DETR-R50 & 90.65 & \textbf{91.66} & \textbf{89.50} & 46.36 \\
+Faster R-CNN-R50 & 89.79 & 86.68 & 88.59 & 40.20 \\
 \midrule
-SAMP-YOLO (ours) & 46.73 \\
+SAMP-YOLO (ours) & 89.01 & 87.06 & 89.03 & 46.73 \\
 \bottomrule
 \end{tabular*}
-\end{table}
+\end{table*}
 
 \begin{table*}[!t]
 \caption{Per-class detector AP@50:95 (\%) on the BDFD9\_v3 test set. YOLOv8n and SAMP-YOLO use the updated evaluation. Other scores are from the earlier evaluation. Bold marks the best reported value per class.}
@@ -363,7 +364,7 @@ SAMP-YOLO (ours) & 54.03 & 28.11 & 60.70 & 26.95 & 72.11 & 60.87 & 49.45 & 33.38
 \end{tabular*}
 \end{table*}
 
-On BDFD9\_v3, SAMP-YOLO achieves 46.73\% mAP@50:95, exceeding YOLOv8n by 2.37 percentage points (Table~\ref{tab:bdfd-overall}). It ranks second, 1.54 percentage points behind RT-DETRv2-R18vd.
+On BDFD9\_v3, SAMP-YOLO achieves 89.03\% mAP@50 and 46.73\% mAP@50:95, exceeding YOLOv8n by 3.62 and 2.37 percentage points, respectively (Table~\ref{tab:bdfd-overall}). It ranks second in mAP@50:95, 1.54 percentage points behind RT-DETRv2-R18vd.
 
 SAMP-YOLO's class-wise AP@50:95 ranges from 26.95\% for Knot to 72.11\% for Oil Spot, with 60.70\% for Horizontal LineMark and 33.38\% for Vertical LineMark (Table~\ref{tab:bdfd-class}).
 
@@ -407,29 +408,11 @@ The two seed-6 runs offer the closest comparison for adding MPU to an ISA backbo
 
 \subsection{Qualitative and Error Analysis}
 \label{sec:error-analysis}
-Table~\ref{tab:category-results} shows that the hole class has the lowest precision (81.6\%) and AP@50 (91.6\%) for SAMP-YOLO. Its AP@50:95 is 64.3\%, compared with 64.8\% for horizontal defects and 71.4\% for vertical defects. The test set contains 19 holes and 12 vertical defects, so these figures describe the observed test split and provide limited evidence about a general class ranking.
+On the Pingwen test split, the hole class has the lowest precision (81.6\%) and AP@50 (91.6\%) among the three classes for SAMP-YOLO. Its AP@50:95 is 64.3\%, compared with 64.8\% for horizontal defects and 71.4\% for vertical defects. The test set contains 19 holes and 12 vertical defects, so these figures describe the observed test split and provide limited evidence about a general class ranking.
 
-\begin{table}[!htbp]
-\caption{SAMP-YOLO test results by class on Pingwen. P, R, and AP are in percent.}
-\label{tab:category-results}
-\centering
-\footnotesize
-\setlength{\tabcolsep}{2pt}
-\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
-\toprule
-Class & $n$ & P & R & AP@50 & AP@50:95 \\
-\midrule
-Horizontal defect & 60 & 95.2 & 99.4 & 99.4 & 64.8 \\
-Vertical defect & 12 & 96.2 & 100.0 & 99.5 & 71.4 \\
-Hole & 19 & 81.6 & 93.6 & 91.6 & 64.3 \\
-\midrule
-Overall & 91 & 91.0 & 97.7 & 96.8 & 66.8 \\
-\bottomrule
-\end{tabular*}
-\end{table}
 Fig.~\ref{fig:detection-comparison} permits a same-frame comparison against the annotation in its first column. In test row 2, both YOLOv8n and SAMP-YOLO detect the crossing horizontal and vertical defects near the right edge. In test row 3, both recover the length of the vertical defect, but the YOLOv8n box includes a wider strip of intact fabric. The SAMP-YOLO box more closely follows the annotated width. In test row 4, YOLOv8n places two overlapping boxes on one vertical trace, whereas SAMP-YOLO displays a single box. Rows 5 and 6 show edge openings in training images and illustrate how the appearance of a hole changes with the visible fabric boundary.
 
-Review of two additional held-out frames identifies limitations of the full model. At one fabric-edge opening, two displayed predictions extend into intact fabric beyond the annotation. In another frame, an annotated dark interior hole has no displayed prediction. These are distinct errors at the visualization operating point. The first concerns box extent and duplication, and the second concerns detection of an instance. They help interpret the lower hole precision and recall in Table~\ref{tab:category-results}, although two selected frames cannot establish how often either error occurs.
+Two additional held-out frames illustrate errors at the visualization threshold. At one fabric-edge opening, two displayed predictions extend into intact fabric beyond the annotation. In another frame, an annotated dark interior hole has no displayed prediction.
 
 \section{Conclusion}
 \label{sec:conclusion}
