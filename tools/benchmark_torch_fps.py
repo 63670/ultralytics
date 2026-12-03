@@ -10,7 +10,14 @@ import math
 import platform
 import statistics
 import sys
+from contextlib import nullcontext
 from pathlib import Path
+from time import perf_counter
+
+IMAGE_LIMIT = 32
+WARMUP = 50
+ITERATIONS = 200
+REPEAT = 5
 
 
 def parse_args(argv=None):
@@ -23,10 +30,10 @@ def parse_args(argv=None):
     parser.add_argument("--repo", type=Path, help="RT-DETR/rtdetrv2_pytorch directory.")
     parser.add_argument("--device", type=int, default=0, help="CUDA device index, default 0.")
     parser.add_argument("--imgsz", type=int, default=640)
-    parser.add_argument("--limit", type=int, default=32, help="Cache the first N sorted test images (default 32).")
-    parser.add_argument("--warmup", type=int, default=50)
-    parser.add_argument("--iterations", type=int, default=200, help="Forwards per timed round.")
-    parser.add_argument("--repeat", type=int, default=5, help="Timed rounds, default 5.")
+    parser.add_argument("--limit", type=int, default=IMAGE_LIMIT, help="Cache the first N sorted test images (default 32).")
+    parser.add_argument("--warmup", type=int, default=WARMUP)
+    parser.add_argument("--iterations", type=int, default=ITERATIONS, help="Forwards per timed round.")
+    parser.add_argument("--repeat", type=int, default=REPEAT, help="Timed rounds, default 5.")
     parser.add_argument("--fuse", action=argparse.BooleanOptionalAction, default=True,
                         help="Apply each backend's inference fusion/deployment conversion (default enabled).")
     parser.add_argument("--output", type=Path, help="Save protocol metadata and measurements as JSON.")
@@ -98,7 +105,9 @@ def build_backend(args, torch, device):
     sys.path.insert(0, str(args.repo.resolve()))
     from src.core import YAMLConfig
 
-    cfg = YAMLConfig(str(args.config), resume=str(args.weights))
+    num_classes = getattr(args, "num_classes", None)
+    overrides = {"num_classes": num_classes} if num_classes is not None else {}
+    cfg = YAMLConfig(str(args.config), resume=str(args.weights), **overrides)
     # The full checkpoint supplies backbone weights; avoid a separate ImageNet download.
     for value in cfg.yaml_cfg.values():
         if isinstance(value, dict) and "pretrained" in value:
@@ -133,8 +142,8 @@ def cache_images(paths, size, device, prepare, torch):
     return batches
 
 
-def measure(forward, batches, warmup, iterations, repeat, torch):
-    """Measure CUDA event time for complete forward calls, with no input preparation in the timed loop."""
+def measure(forward, batches, warmup, iterations, repeat, torch, *, cuda=True):
+    """Time complete forward calls with cached inputs and a device-appropriate timer."""
     if not batches or min(iterations, repeat) < 1 or warmup < 0:
         raise ValueError("Need inputs, positive iterations/repeat and non-negative warmup.")
     means = []
@@ -143,16 +152,24 @@ def measure(forward, batches, warmup, iterations, repeat, torch):
         for _ in range(warmup):
             forward(batches[cursor % len(batches)])
             cursor += 1
-        torch.cuda.synchronize()
-        for _ in range(repeat):
+        if cuda:
+            torch.cuda.synchronize()
             start, end = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
-            start.record()
+        for _ in range(repeat):
+            if cuda:
+                start.record()
+            else:
+                start_time = perf_counter()
             for _ in range(iterations):
                 forward(batches[cursor % len(batches)])
                 cursor += 1
-            end.record()
-            torch.cuda.synchronize()
-            means.append(start.elapsed_time(end) / iterations)
+            if cuda:
+                end.record()
+                torch.cuda.synchronize()
+                elapsed_ms = start.elapsed_time(end)
+            else:
+                elapsed_ms = (perf_counter() - start_time) * 1000
+            means.append(elapsed_ms / iterations)
     if not all(math.isfinite(value) and value > 0 for value in means):
         raise RuntimeError(f"Invalid timing report: {means}")
     mean = statistics.mean(means)
@@ -160,21 +177,57 @@ def measure(forward, batches, warmup, iterations, repeat, torch):
             "fps": 1000.0 / mean, "timed_forwards": iterations * repeat}
 
 
+def count_forward_flops(forward, batches, torch):
+    """Count registered operators on the same forwards used for throughput."""
+    from torch.utils.flop_counter import FlopCounterMode
+
+    with torch.inference_mode(), FlopCounterMode(display=False) as counter:
+        for batch in batches:
+            forward(batch)
+    total = counter.get_total_flops()
+    if total <= 0:
+        raise ValueError("The profiler did not count any forward FLOPs.")
+    return total / len(batches)
+
+
+def benchmark_forward(args, paths, *, count_flops=False):
+    """Benchmark fused or deployed FP32 forwards on a fixed image sample."""
+    import torch
+
+    cuda = args.device != "cpu"
+    if cuda and not torch.cuda.is_available():
+        raise RuntimeError("This protocol requires CUDA. Run it in the RTX 3090 environment.")
+    device = torch.device("cuda", int(args.device)) if cuda else torch.device("cpu")
+    backends = torch.backends
+    with torch.cuda.device(device) if cuda else nullcontext():
+        if cuda:
+            previous = (backends.cuda.matmul.allow_tf32, backends.cudnn.allow_tf32, backends.cudnn.benchmark)
+            backends.cuda.matmul.allow_tf32 = backends.cudnn.allow_tf32 = backends.cudnn.benchmark = False
+        try:
+            model, prepare, forward = build_backend(args, torch, device)
+            with torch.inference_mode():
+                batches = cache_images(paths, args.imgsz, device, prepare, torch)
+            result = measure(forward, batches, args.warmup, args.iterations, args.repeat, torch, cuda=cuda)
+            result["parameters_after_conversion"] = sum(parameter.numel() for parameter in model.parameters())
+            result["device_name"] = (
+                torch.cuda.get_device_name(device) if cuda else f"CPU ({torch.get_num_threads()} threads)"
+            )
+            if count_flops:
+                try:
+                    result["forward_flops"] = count_forward_flops(forward, batches, torch)
+                except (AttributeError, ImportError, RuntimeError, TypeError, ValueError) as error:
+                    result["flops_error"] = str(error)
+        finally:
+            if cuda:
+                backends.cuda.matmul.allow_tf32, backends.cudnn.allow_tf32, backends.cudnn.benchmark = previous
+    return result
+
+
 def run(args):
     import torch
 
-    if not torch.cuda.is_available():
-        raise RuntimeError("This protocol requires CUDA. Run it in the RTX 3090 environment.")
-    torch.cuda.set_device(args.device)
-    device = torch.device("cuda", args.device)
-    torch.backends.cuda.matmul.allow_tf32 = False
-    torch.backends.cudnn.allow_tf32 = False
-    torch.backends.cudnn.benchmark = False
     paths = image_files(args.images, args.limit)
-    model, prepare, forward = build_backend(args, torch, device)
-    with torch.inference_mode():
-        batches = cache_images(paths, args.imgsz, device, prepare, torch)
-    result = measure(forward, batches, args.warmup, args.iterations, args.repeat, torch)
+    result = benchmark_forward(args, paths)
     versions = {}
     for package in ("ultralytics", "torchvision", "mmcv", "mmcv-lite", "mmengine", "mmdet"):
         try:
@@ -186,13 +239,12 @@ def run(args):
         "weights": str(args.weights.resolve()), "weights_sha256": digest(args.weights),
         "config": str(args.config.resolve()) if args.config else None,
         "config_sha256": digest(args.config) if args.config else None,
-        "gpu": torch.cuda.get_device_name(device), "device": args.device,
+        "gpu": result.pop("device_name"), "device": args.device,
         "torch": torch.__version__, "cuda": torch.version.cuda, "cudnn": torch.backends.cudnn.version(),
         "packages": versions,
         "python": platform.python_version(), "precision": "FP32", "tf32": False,
         "batch": 1, "imgsz": [args.imgsz, args.imgsz], "fuse": args.fuse,
         "warmup": args.warmup, "iterations": args.iterations, "repeat": args.repeat,
-        "parameters_after_conversion": sum(p.numel() for p in model.parameters()),
         "images": [{"path": str(p.resolve()), "sha256": digest(p)} for p in paths],
         "scope": "CUDA-event model forward; excludes image I/O, preprocessing, transfers and external postprocessing. "
                  "Native forward decoding/selection, including Faster R-CNN RPN proposals, remains included.",

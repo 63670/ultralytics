@@ -14,7 +14,7 @@ from unittest.mock import Mock, patch
 import yaml
 from PIL import Image
 
-from tools.evaluate_detection_metrics import align_yolo_val_predictions
+from tools.evaluate_detection_metrics import align_yolo_val_predictions, append_efficiency_metrics
 from tools.evaluate_detection_metrics import draw_main as main
 from tools.evaluate_detection_metrics import main as evaluate
 from tools.evaluate_detection_metrics import native_predictions, parse_args
@@ -225,6 +225,26 @@ class DrawDetectionResultsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "one-based"):
             align_yolo_val_predictions(ground_truth, source)
 
+    def test_efficiency_columns_apply_to_overall_row_and_use_sorted_test_images(self):
+        args = SimpleNamespace(
+            backend="rtdetrv2", checkpoint=self.root / "best.pth", config=None, repo=None,
+            img_folder=self.dataset, device="0", imgsz=640,
+        )
+        truth = SimpleNamespace(cats={0: {}, 1: {}}, imgs={3: {"file_name": "z.jpg"}, 2: {"file_name": "a.jpg"}})
+        rows = [["Class"], ["Overall"], ["hole"]]
+        result = {
+            "parameters_after_conversion": 3023329, "forward_flops": 8200000000, "fps": 454.0, "device_name": "GPU",
+        }
+        with contextlib.redirect_stdout(io.StringIO()):
+            with patch("tools.benchmark_torch_fps.benchmark_forward", return_value=result) as benchmark:
+                append_efficiency_metrics(rows, args, truth)
+        benchmark_args, paths = benchmark.call_args.args
+        self.assertEqual((benchmark_args.device, benchmark_args.imgsz, benchmark_args.num_classes), ("0", 640, 2))
+        self.assertEqual(paths, [self.dataset / "a.jpg", self.dataset / "z.jpg"])
+        self.assertEqual(rows[0], ["Class", "Params (M)", "GFLOPs", "FPS", "FPS Device"])
+        self.assertEqual(rows[1], ["Overall", "3.023329", "8.200", "454.00", "GPU"])
+        self.assertEqual(rows[2], ["hole", "", "", "", ""])
+
     def test_yolo_weights_use_validator_export_with_exact_coco_split(self):
         weights = self.root / "best.pt"
         weights.touch()
@@ -306,7 +326,7 @@ class DrawDetectionResultsTests(unittest.TestCase):
                 self.assertEqual(evaluate([
                     "--backend", "ultralytics", "--checkpoint", str(weights), "--ann-file", str(annotation),
                     "--img-folder", str(self.dataset), "--device", "cpu", "--output", str(metrics),
-                    "--draw-dir", str(output), "--gt",
+                    "--draw-dir", str(output), "--gt", "--skip-benchmark",
                 ]), 0)
         predict.assert_called_once()
         self.assertEqual(metrics.read_text(encoding="utf-8").splitlines()[1].split("\t")[3:7], ["100.00"] * 4)

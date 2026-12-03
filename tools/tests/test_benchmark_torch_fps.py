@@ -4,8 +4,9 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from tools.benchmark_torch_fps import digest, image_files, measure, parse_args
+from tools.benchmark_torch_fps import count_forward_flops, digest, image_files, measure, parse_args
 
 
 class FakeCuda:
@@ -76,6 +77,25 @@ class TorchFpsTests(unittest.TestCase):
         for batches, warmup, iterations, repeat in (([], 1, 1, 1), ([0], -1, 1, 1), ([0], 0, 0, 1)):
             with self.assertRaises(ValueError):
                 measure(lambda _: None, batches, warmup, iterations, repeat, FakeTorch())
+
+    def test_cpu_timing_uses_wall_clock_without_cuda(self):
+        torch = FakeTorch()
+        with patch("tools.benchmark_torch_fps.perf_counter", side_effect=[0.0, 0.004]):
+            result = measure(lambda _: None, [0], 1, 2, 1, torch, cuda=False)
+        self.assertEqual(result["mean_ms"], 2.0)
+        self.assertEqual(result["fps"], 500.0)
+        self.assertEqual(torch.cuda.syncs, 0)
+
+    def test_flops_average_counts_across_inputs(self):
+        try:
+            import torch
+            from torch.utils.flop_counter import FlopCounterMode  # noqa: F401
+        except ImportError:
+            self.skipTest("Requires PyTorch's FLOP counter")
+        layer = torch.nn.Conv2d(3, 2, 1, bias=False).eval()
+        batches = [torch.ones(1, 3, 4, 4), torch.ones(1, 3, 8, 8)]
+        expected = 2 * 3 * 2 * (4 * 4 + 8 * 8) / 2
+        self.assertEqual(count_forward_flops(layer, batches, torch), expected)
 
     def test_images_have_deterministic_order_and_limit(self):
         with tempfile.TemporaryDirectory() as directory:

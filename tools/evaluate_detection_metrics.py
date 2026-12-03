@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate detector metrics and draw prediction or ground-truth PNGs."""
+"""Evaluate detector accuracy and efficiency and draw prediction or ground-truth PNGs."""
 from __future__ import annotations
 
 import argparse
@@ -114,8 +114,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--repo", type=Path, help="RT-DETRv2 PyTorch checkout.")
     parser.add_argument("--img-folder", type=Path, help="Root of the image paths listed in the COCO ground truth.")
     parser.add_argument("--device", default="0", help="Visible CUDA device index or cpu (default: 0).")
-    parser.add_argument("--imgsz", type=int, default=640, help="Input size for Ultralytics (default: 640).")
+    parser.add_argument("--imgsz", type=int, default=640, help="Ultralytics validation and all benchmark inputs (default: 640).")
     parser.add_argument("--batch", type=int, default=16, help="Ultralytics validation batch size (default: 16).")
+    parser.add_argument("--skip-benchmark", action="store_true", help="Skip Params, GFLOPs, and FPS with --weights.")
     parser.add_argument("--confidence", type=float, help="Fixed P/R threshold; default selects the best macro-F1.")
     parser.add_argument("--draw", action="store_true", help="Save boxed images beside the metrics TSV.")
     parser.add_argument("--draw-dir", type=Path, help="Also save boxed images to this directory.")
@@ -252,10 +253,11 @@ def native_predictions(args: argparse.Namespace, ground_truth) -> list[dict]:
 
         if category_ids != list(range(len(category_ids))):
             raise ValueError("For native RT-DETRv2 inference, use custom COCO annotations with IDs 0 to K-1.")
-        args.repo = args.repo.resolve()
-        args.device = "cpu" if args.device == "cpu" else f"cuda:{args.device}"
-        args.score_threshold = 0.0
-        return collect_predictions(args, {
+        export_args = argparse.Namespace(**{
+            **vars(args), "repo": args.repo.resolve(),
+            "device": "cpu" if args.device == "cpu" else f"cuda:{args.device}", "score_threshold": 0.0,
+        })
+        return collect_predictions(export_args, {
             "num_classes": len(category_ids),
             "remap_mscoco_category": False,
             "val_dataloader": {"dataset": {"img_folder": str(args.img_folder.resolve())}},
@@ -405,6 +407,43 @@ def report(evaluator, ground_truth, confidence: float | None) -> list[list[str]]
     return rows
 
 
+def append_efficiency_metrics(rows: list[list[str]], args: argparse.Namespace, ground_truth) -> None:
+    from tools.benchmark_torch_fps import IMAGE_LIMIT, ITERATIONS, REPEAT, WARMUP, benchmark_forward
+
+    images = sorted(image["file_name"] for image in ground_truth.imgs.values())[:IMAGE_LIMIT]
+    paths = [args.img_folder / image for image in images]
+    benchmark_args = argparse.Namespace(
+        backend=args.backend, weights=args.checkpoint, config=args.config, repo=args.repo,
+        device=args.device, imgsz=args.imgsz, num_classes=len(ground_truth.cats), fuse=True,
+        warmup=WARMUP, iterations=ITERATIONS, repeat=REPEAT,
+    )
+    columns = ["Params (M)", "GFLOPs", "FPS", "FPS Device"]
+    try:
+        result = benchmark_forward(benchmark_args, paths, count_flops=True)
+    except (OSError, ImportError, KeyError, RuntimeError, TypeError, ValueError) as error:
+        print(f"Efficiency benchmark unavailable: {error}", file=sys.stderr)
+        values = ["N/A"] * len(columns)
+    else:
+        flops = result.get("forward_flops")
+        if flops is None:
+            print(f"GFLOPs unavailable: {result['flops_error']}", file=sys.stderr)
+        values = [
+            f"{result['parameters_after_conversion'] / 1e6:.6f}",
+            f"{flops / 1e9:.3f}" if flops is not None else "N/A",
+            f"{result['fps']:.2f}",
+            result["device_name"],
+        ]
+        print(
+            f"Efficiency: fused/deployed FP32 forward, batch=1, {args.imgsz}x{args.imgsz}, "
+            f"{len(paths)} images, {WARMUP} warmup, {REPEAT}x{ITERATIONS} timed forwards. "
+            "GFLOPs are estimated from registered PyTorch operators."
+        )
+    rows[0].extend(columns)
+    rows[1].extend(values)
+    for row in rows[2:]:
+        row.extend([""] * len(columns))
+
+
 def evaluate_main(argv) -> int:
     args = parse_args(argv)
     from pycocotools.coco import COCO
@@ -426,6 +465,8 @@ def evaluate_main(argv) -> int:
     print("COCO bbox AP: area=all, maxDets=100. Overall AP values are mAP.")
     mode = "fixed confidence" if args.confidence is not None else "best macro-F1 on the evaluated split"
     print(f"P/R: macro average at IoU=0.50, {mode}.")
+    if args.checkpoint and not args.skip_benchmark:
+        append_efficiency_metrics(rows, args, ground_truth)
     csv.writer(sys.stdout, delimiter="\t", lineterminator="\n").writerows(rows)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8", newline="") as output:
