@@ -330,13 +330,13 @@ DETR-R50 & 41.53 & 77.25 & 91.43 & 90.56 & 89.13 & 45.28 & 101.70 \\
 Deformable DETR-R50 & 40.07 & 158.63 & 90.65 & \textbf{91.66} & \textbf{89.50} & 46.36 & 49.02 \\
 Faster R-CNN-R50 & 41.36 & 181.50 & 89.79 & 86.68 & 88.59 & 40.20 & 65.68 \\
 \midrule
-SAMP-YOLO (ours) & -- & -- & -- & -- & -- & -- & -- \\
+SAMP-YOLO (ours) & 3.02 & 8.20 & 89.01 & 87.06 & 89.03 & 46.73 & 445.96 \\
 \bottomrule
 \end{tabular*}
 \end{table*}
 
 \begin{table*}[!t]
-\caption{Per-class detector AP (\%) from the earlier BDFD9\_v3 test-set evaluation. The top and bottom panels report AP@50 and AP@50:95, respectively. Bold indicates the best reported value per class and panel.}
+\caption{Per-class detector AP (\%) on the BDFD9\_v3 test set. Baseline scores are from the earlier evaluation. Bold marks the best reported value per class and panel.}
 \label{tab:bdfd-class}
 \centering
 \footnotesize
@@ -356,11 +356,11 @@ YOLO11n & \textbf{100.00} & 70.21 & 93.07 & 53.73 & 92.08 & \textbf{100.00} & \t
 YOLO12n & \textbf{100.00} & 76.01 & 93.32 & 62.53 & 87.12 & 99.57 & \textbf{100.00} & 79.49 & 70.16 \\
 YOLO26n & \textbf{100.00} & 71.93 & 83.10 & 79.66 & 95.66 & 98.37 & 85.05 & 75.17 & 70.37 \\
 DETR-R50 & \textbf{100.00} & 76.72 & \textbf{100.00} & 82.19 & \textbf{100.00} & \textbf{100.00} & \textbf{100.00} & 73.48 & 68.29 \\
-Deformable DETR-R50 & 98.60 & 83.43 & \textbf{100.00} & \textbf{82.96} & \textbf{100.00} & 99.57 & \textbf{100.00} & 67.61 & 73.31 \\
+Deformable DETR-R50 & 98.60 & 83.43 & \textbf{100.00} & 82.96 & \textbf{100.00} & 99.57 & \textbf{100.00} & 67.61 & 73.31 \\
 Faster R-CNN-R50 & \textbf{100.00} & \textbf{93.07} & 90.89 & 81.50 & 99.47 & \textbf{100.00} & 87.79 & 65.42 & 79.16 \\
-RT-DETRv2-R18vd & 92.18 & 84.02 & \textbf{100.00} & 68.99 & 99.47 & \textbf{100.00} & 83.37 & 78.75 & \textbf{83.91} \\
+RT-DETRv2-R18vd & 92.18 & 84.02 & \textbf{100.00} & 68.99 & 99.47 & \textbf{100.00} & 83.37 & 78.75 & 83.91 \\
 \midrule
-SAMP-YOLO (ours) & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+SAMP-YOLO (ours) & 99.01 & 79.35 & 99.57 & \textbf{83.35} & 85.15 & \textbf{100.00} & 91.85 & 76.95 & \textbf{86.00} \\
 \addlinespace[2pt]
 \midrule
 \multicolumn{10}{@{}l}{\textit{(b) AP@50:95}} \\
@@ -377,14 +377,14 @@ Deformable DETR-R50 & 54.23 & 29.79 & 58.49 & 22.00 & 88.29 & \textbf{65.19} & 4
 Faster R-CNN-R50 & 47.67 & 31.48 & 35.29 & 18.83 & 73.27 & 57.26 & 40.87 & 28.47 & 28.62 \\
 RT-DETRv2-R18vd & 48.73 & \textbf{33.48} & \textbf{68.31} & 18.34 & \textbf{90.16} & 59.87 & 40.77 & 33.68 & \textbf{41.06} \\
 \midrule
-SAMP-YOLO (ours) & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
+SAMP-YOLO (ours) & 54.03 & 28.11 & 60.70 & 26.95 & 72.11 & 60.87 & 49.45 & 33.38 & 35.00 \\
 \bottomrule
 \end{tabular*}
 \end{table*}
 
-Among the reported baselines in Table~\ref{tab:bdfd-overall}, Deformable DETR-R50 achieves the highest mAP@50 (89.50\%), and RT-DETRv2-R18vd leads in mAP@50:95 (48.27\%). Among the YOLO baselines, YOLO26n achieves the highest mAP@50 and mAP@50:95 (86.39\% and 45.82\%, respectively). YOLOv8n records the highest throughput at 552.24 FPS.
+On BDFD9\_v3, SAMP-YOLO achieves 89.03\% mAP@50 and 46.73\% mAP@50:95, exceeding YOLOv8n by 4.95 and 2.99 percentage points, respectively (Table~\ref{tab:bdfd-overall}). It ranks second in mAP@50:95, 1.54 percentage points behind RT-DETRv2-R18vd, with 3.02~M parameters and a forward throughput of 445.96~FPS on the RTX 3090. Deformable DETR-R50 records the highest mAP@50 at 89.50\%, and YOLOv8n records the highest throughput at 552.24~FPS.
 
-Table~\ref{tab:bdfd-class} provides the class-wise results from the earlier evaluation on the same test split. In those results, RT-DETRv2-R18vd achieves AP@50 and AP@50:95 of 99.47\% and 90.16\% for Oil Spot, compared with 68.99\% and 18.34\% for Knot. The SAMP-YOLO evaluation on BDFD9\_v3 is pending.
+SAMP-YOLO's class-wise AP@50:95 ranges from 26.95\% for Knot to 72.11\% for Oil Spot, with 60.70\% for Horizontal LineMark and 33.38\% for Vertical LineMark (Table~\ref{tab:bdfd-class}). The baseline class-wise scores in that table were recorded during an earlier evaluation of the same test split.
 
 \begin{figure*}[!t]
 \centering
