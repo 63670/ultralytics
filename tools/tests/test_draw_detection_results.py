@@ -4,18 +4,20 @@ import contextlib
 import importlib.util
 import io
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import yaml
 from PIL import Image
 
 from tools.evaluate_detection_metrics import align_yolo_val_predictions
 from tools.evaluate_detection_metrics import draw_main as main
 from tools.evaluate_detection_metrics import main as evaluate
-from tools.evaluate_detection_metrics import parse_args
+from tools.evaluate_detection_metrics import native_predictions, parse_args
 from tools.export_detection_comparison import draw
 
 
@@ -223,6 +225,65 @@ class DrawDetectionResultsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "one-based"):
             align_yolo_val_predictions(ground_truth, source)
 
+    def test_yolo_weights_use_validator_export_with_exact_coco_split(self):
+        weights = self.root / "best.pt"
+        weights.touch()
+        ground_truth = SimpleNamespace(
+            cats={3: {"name": "hole"}, 7: {"name": "row"}},
+            imgs={
+                11: {"file_name": "images/test/nested/one.jpg"},
+                29: {"file_name": "images/val/nested/one.jpg"},
+            },
+        )
+        args = SimpleNamespace(
+            backend="ultralytics", checkpoint=weights, img_folder=self.dataset,
+            device="cpu", imgsz=640, batch=16,
+        )
+
+        class DetectionValidator:
+            def get_dataloader(self, dataset_path, batch_size):
+                image_paths = Path(dataset_path).read_text(encoding="utf-8").splitlines()
+                return SimpleNamespace(dataset=SimpleNamespace(im_files=image_paths))
+
+            def pred_to_json(self, predn, pbatch):
+                self.jdict.append({
+                    "image_id": "one", "file_name": "one.jpg", "category_id": 2,
+                    "bbox": [20.125, 30, 50, 25], "score": 0.41534,
+                })
+
+        def val(**kwargs):
+            self.assertEqual(
+                {key: kwargs[key] for key in ("split", "device", "imgsz", "batch", "rect", "conf", "iou",
+                                              "max_det", "quantize", "save_json")},
+                {"split": "test", "device": "cpu", "imgsz": 640, "batch": 16, "rect": True,
+                 "conf": 0.001, "iou": 0.7, "max_det": 300, "quantize": 32, "save_json": True},
+            )
+            validator = kwargs["validator"]()
+            validator.jdict = []
+            work = Path(kwargs["project"])
+            data = yaml.safe_load(Path(kwargs["data"]).read_text(encoding="utf-8"))
+            self.assertEqual(data["names"], {0: "row", 1: "hole"})
+            loader = validator.get_dataloader(work / data["test"], kwargs["batch"])
+            for path in loader.dataset.im_files:
+                validator.pred_to_json({}, {"im_file": path})
+            destination = work / kwargs["name"]
+            destination.mkdir()
+            (destination / "predictions.json").write_text(json.dumps(validator.jdict), encoding="utf-8")
+            self.assertIs(validator.eval_json(kwargs), kwargs)
+
+        model = SimpleNamespace(task="detect", names={0: "row", 1: "hole"}, val=Mock(side_effect=val))
+        with patch.dict(sys.modules, {
+            "ultralytics": SimpleNamespace(YOLO=Mock(return_value=model)),
+            "ultralytics.models.yolo.detect": SimpleNamespace(DetectionValidator=DetectionValidator),
+        }):
+            predictions = native_predictions(args, ground_truth)
+        self.assertTrue(model.val.called)
+        self.assertFalse(Path(model.val.call_args.kwargs["project"]).exists())
+        self.assertEqual(
+            [(row["image_id"], row["category_id"], row["score"]) for row in predictions],
+            [(11, 3, 0.41534), (29, 3, 0.41534)],
+        )
+
     @unittest.skipUnless(importlib.util.find_spec("pycocotools"), "COCO evaluation dependency is missing")
     def test_metrics_and_drawing_share_predictions_and_keep_separate_thresholds(self):
         annotation = self.root / "test.json"
@@ -237,19 +298,17 @@ class DrawDetectionResultsTests(unittest.TestCase):
         }), encoding="utf-8")
         weights = self.root / "best.pt"
         weights.touch()
-        predictor = Mock(side_effect=[
-            [{"class_id": 0, "xyxy": [20, 30, 70, 55], "score": 0.1}], [],
-        ])
+        predictions = [{"image_id": 1, "category_id": 3, "bbox": [20, 30, 50, 25], "score": 0.1}]
         output = self.root / "overlays"
         metrics = self.root / "metrics.tsv"
         with contextlib.redirect_stdout(io.StringIO()):
-            with patch("tools.evaluate_detection_metrics.build_predictor", return_value=(predictor, "mock")):
+            with patch("tools.evaluate_detection_metrics.ultralytics_predictions", return_value=predictions) as predict:
                 self.assertEqual(evaluate([
                     "--backend", "ultralytics", "--checkpoint", str(weights), "--ann-file", str(annotation),
                     "--img-folder", str(self.dataset), "--device", "cpu", "--output", str(metrics),
                     "--draw-dir", str(output), "--gt",
                 ]), 0)
-        self.assertEqual(predictor.call_count, 2)
+        predict.assert_called_once()
         self.assertEqual(metrics.read_text(encoding="utf-8").splitlines()[1].split("\t")[3:7], ["100.00"] * 4)
         self.assertEqual(len(list(output.rglob("*.png"))), 4)
         self.assertEqual(len([path for path in output.rglob("*") if path.is_file()]), 4)

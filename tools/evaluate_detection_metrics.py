@@ -10,7 +10,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path, PureWindowsPath
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 import numpy as np
 import yaml
@@ -20,7 +20,14 @@ ROOT = Path(__file__).resolve().parents[1]
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 
-from tools.export_detection_comparison import build_predictor, build_ultralytics_predictor, draw, files, gt_boxes  # noqa: E402
+from tools.export_detection_comparison import (  # noqa: E402
+    build_predictor,
+    build_ultralytics_predictor,
+    class_mapping,
+    draw,
+    files,
+    gt_boxes,
+)
 
 SPLITS = ("train", "val", "test")
 BACKENDS = ("ultralytics", "mmdet", "rtdetrv2")
@@ -108,6 +115,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--img-folder", type=Path, help="Root of the image paths listed in the COCO ground truth.")
     parser.add_argument("--device", default="0", help="Visible CUDA device index or cpu (default: 0).")
     parser.add_argument("--imgsz", type=int, default=640, help="Input size for Ultralytics (default: 640).")
+    parser.add_argument("--batch", type=int, default=16, help="Ultralytics validation batch size (default: 16).")
     parser.add_argument("--confidence", type=float, help="Fixed P/R threshold; default selects the best macro-F1.")
     parser.add_argument("--draw", action="store_true", help="Save boxed images beside the metrics TSV.")
     parser.add_argument("--draw-dir", type=Path, help="Also save boxed images to this directory.")
@@ -155,8 +163,8 @@ def parse_args(argv=None) -> argparse.Namespace:
             parser.error("--draw-conf must be in [0, 1] and --draw-max-det must be positive.")
     if args.confidence is not None and not 0 <= args.confidence <= 1:
         parser.error("--confidence must be in [0, 1].")
-    if args.imgsz < 1 or (args.device != "cpu" and not args.device.isdecimal()):
-        parser.error("--imgsz must be positive and --device must be a CUDA index or cpu.")
+    if args.imgsz < 1 or args.batch < 1 or (args.device != "cpu" and not args.device.isdecimal()):
+        parser.error("--imgsz and --batch must be positive and --device must be a CUDA index or cpu.")
     if args.checkpoint and (args.img_folder is None or not args.img_folder.is_dir()):
         parser.error("Native inference requires an existing image directory. Check --dataset or --img-folder.")
     inputs = (args.ann_file, args.predictions, args.checkpoint, args.config)
@@ -166,7 +174,78 @@ def parse_args(argv=None) -> argparse.Namespace:
     return args
 
 
+def ultralytics_predictions(args: argparse.Namespace, ground_truth) -> list[dict]:
+    """Use official validation candidates for the exact split defined by the COCO annotations."""
+    from ultralytics import YOLO
+    from ultralytics.models.yolo.detect import DetectionValidator
+
+    model = YOLO(str(args.checkpoint))
+    if model.task != "detect":
+        raise ValueError("Checkpoint must be an Ultralytics bounding-box detector.")
+    category_ids = sorted(ground_truth.cats)
+    target_names = [ground_truth.cats[category_id]["name"] for category_id in category_ids]
+    category_by_index = [category_ids[index] for index in class_mapping(model.names, target_names)]
+    image_ids = {
+        Path(os.path.abspath(args.img_folder / image["file_name"])): image_id
+        for image_id, image in ground_truth.imgs.items()
+    }
+    if len(image_ids) != len(ground_truth.imgs):
+        raise ValueError("COCO split assigns multiple image IDs to the same image path.")
+    for path in image_ids:
+        if not path.is_file():
+            raise FileNotFoundError(f"COCO image not found: {path}")
+
+    class PredictionValidator(DetectionValidator):
+        def get_dataloader(self, dataset_path, batch_size):
+            loader = super().get_dataloader(dataset_path, batch_size)
+            loaded_paths = {Path(path) for path in loader.dataset.im_files}
+            if loaded_paths != image_ids.keys():
+                missing = sorted(image_ids.keys() - loaded_paths)
+                raise ValueError(f"Ultralytics validation did not load the entire COCO split. Missing: {missing[:5]}")
+            return loader
+
+        def pred_to_json(self, predn, pbatch):
+            start = len(self.jdict)
+            super().pred_to_json(predn, pbatch)
+            image_id = image_ids[Path(pbatch["im_file"])]
+            for row in self.jdict[start:]:
+                row["image_id"] = image_id
+                row["category_id"] = category_by_index[row["category_id"] - 1]
+
+        def print_results(self):
+            """The report uses only the shared COCO evaluator."""
+
+        def get_desc(self):
+            return "Collecting Ultralytics validation predictions"
+
+        def eval_json(self, stats):
+            """Leave COCO scoring to the shared evaluator."""
+            return stats
+
+    with TemporaryDirectory(prefix="detector-val-") as temporary:
+        work = Path(temporary)
+        images = work / "eval_images.txt"
+        images.write_text("\n".join(map(str, image_ids)) + "\n", encoding="utf-8")
+        data = work / "data.yaml"
+        data.write_text(
+            yaml.safe_dump({"train": None, "val": images.name, "test": images.name, "names": model.names}),
+            encoding="utf-8",
+        )
+        print(f"Ultralytics validation: FP32, imgsz={args.imgsz}, batch={args.batch}, "
+              "rect=True, conf=0.001, iou=0.7, max_det=300.")
+        model.val(
+            validator=PredictionValidator, data=str(data), split="test", device=args.device,
+            imgsz=args.imgsz, batch=args.batch, rect=True, conf=0.001, iou=0.7, max_det=300,
+            quantize=32, plots=False, save_json=True, project=str(work), name="val",
+        )
+        predictions = work / "val" / "predictions.json"
+        return json.loads(predictions.read_text(encoding="utf-8")) if predictions.is_file() else []
+
+
 def native_predictions(args: argparse.Namespace, ground_truth) -> list[dict]:
+    if args.backend == "ultralytics":
+        return ultralytics_predictions(args, ground_truth)
+
     category_ids = sorted(ground_truth.cats)
     if args.backend == "rtdetrv2":
         from tools.export_rtdetr_predictions import collect_predictions
@@ -183,8 +262,8 @@ def native_predictions(args: argparse.Namespace, ground_truth) -> list[dict]:
             "output_dir": str(args.output.parent.resolve()),
         })
 
-    # Use the repository's existing native decoding and name-to-class mapping.
-    args.conf, args.iou, args.max_det = 0.001, 0.7, 100
+    # MMDetection has already applied its configured score and detection limits.
+    args.conf, args.max_det = 0.0, None
     names = [ground_truth.cats[category_id]["name"] for category_id in category_ids]
     predict, _ = build_predictor({
         "backend": args.backend,
@@ -224,6 +303,7 @@ def run_coco(ground_truth, predictions: list[dict]):
         detections.dataset = {**ground_truth.dataset, "annotations": []}
         detections.createIndex()
     evaluator = COCOeval(ground_truth, detections, "bbox")
+    evaluator.params.maxDets = [1, 10, 100]
     evaluator.evaluate()
     evaluator.accumulate()
     return evaluator
@@ -336,6 +416,7 @@ def evaluate_main(argv) -> int:
             print(f"Config: {args.config}")
     ground_truth = COCO(str(args.ann_file))
     if args.predictions:
+        print(f"Predictions: {args.predictions}")
         predictions = json.loads(args.predictions.read_text(encoding="utf-8"))
         if args.yolo_val_json:
             predictions = align_yolo_val_predictions(ground_truth, predictions)

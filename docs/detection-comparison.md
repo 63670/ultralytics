@@ -22,7 +22,19 @@ python "$EVAL" --dataset pingwen \
 
 原生推理支持 Ultralytics、MMDetection 和 RT-DETRv2。RT-DETRv2 R18 的已知训练目录可自动使用共享 R18 配置，其他运行可通过 `--repo` 和 `--config` 指定。已有 COCO 预测文件时，将 `--weights` 换为 `--predictions /path/to/predictions.json`。需要完全指定输入时，也可沿用 `--checkpoint`、`--backend`、`--config`、`--ann-file`、`--img-folder` 和 `--output`。
 
-要复核 `yolo detect val ... save_json=True` 的结果，可用 `--yolo-val-json` 直接读取保存的预测。脚本按文件名对齐 COCO 图像 ID，并保留验证器导出的坐标、置信度和类别 ID。自定义数据集使用类别 ID 从 1 开始的 COCO 标注。重名或找不到图像时会报错。
+### 论文统一评估口径
+
+论文对比表统一使用脚本输出的 COCO bbox 指标。所有模型使用同一测试划分和等价的标注框，使用 `area=all`、`maxDets=100` 报告总体及逐类别 AP。mAP@50:95 覆盖 IoU 0.50 到 0.95，间隔 0.05。P、R 和 Macro F1 在 IoU 0.50 下计算。默认对每个模型扫描测试集的预测分数，选取使宏平均 F1 最大的全类别共用阈值。也可用 `--confidence` 固定阈值，该选项只影响 P、R 和 F1。
+
+YOLO 的 `--weights` 从所选 COCO 标注取出全部测试图像，用 Ultralytics 官方验证器生成候选框。默认 FP32、输入 640、batch 16、矩形 batch、候选分数下限 0.001、NMS IoU 0.7，验证的候选上限默认为 300 框/图，再由 COCOeval 应用 `maxDets=100`。MMDetection 和 RT-DETRv2 使用各自配置的后处理。
+
+```bash
+python tools/evaluate_detection_metrics.py --dataset bdfd9_v3 \
+  --weights runs/detect/BDFD9_v3/mcgi/14/weights/best.pt \
+  --device 0 --imgsz 640 --batch 16
+```
+
+已有 `yolo detect val ... save_json=True` 的输出时，可直接用 `--yolo-val-json` 复评。对齐时，图像用文件名匹配，类别 ID 按数据集的 YOLO 类别顺序从 1 开始。使用同一权重、图像划分、评估配置和 COCO 标注时，两种入口可直接比较。论文统一使用脚本的 TSV，验证器原生打印的 Class 表采用 Ultralytics 自己的匹配和 AP 计算。
 
 ```bash
 python tools/evaluate_detection_metrics.py --dataset bdfd9_v3 \
