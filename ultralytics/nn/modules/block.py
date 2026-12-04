@@ -39,6 +39,7 @@ __all__ = (
     "C2fCIB",
     "C2fCoarseContext",
     "C2fContextGain",
+    "C2fDirectionalContext",
     "C2fPooledContext",
     "C2fStateContext",
     "C2fRibbonAttention",
@@ -460,6 +461,47 @@ class C2fContextGain(C2f):
     def forward_split(self, x: torch.Tensor) -> torch.Tensor:
         """Preserve context gain when exporting with explicit channel splits."""
         return self._modulate(super().forward_split(x))
+
+
+class C2fDirectionalContext(C2f):
+    """Gather horizontal and vertical context while retaining resolution across each trace."""
+
+    def __init__(
+        self, c1: int, c2: int, n: int = 1, shortcut: bool = False, direction_channels: int = 8, step: int = 4
+    ):
+        super().__init__(c1, c2, n, shortcut)
+        if direction_channels < 1 or step < 1:
+            raise ValueError("direction_channels and step must be positive.")
+        channels = direction_channels
+        self.reduce = nn.Conv2d(c2, 2 * channels, 1, bias=False)
+        self.horizontal = nn.Sequential(
+            nn.AvgPool2d((1, step)),
+            *(nn.Conv2d(channels, channels, (1, 5), padding=(0, 2), groups=channels, bias=False) for _ in range(3)),
+        )
+        self.vertical = nn.Sequential(
+            nn.AvgPool2d((step, 1)),
+            *(nn.Conv2d(channels, channels, (5, 1), padding=(2, 0), groups=channels, bias=False) for _ in range(3)),
+        )
+        for branch in (self.horizontal, self.vertical):
+            for layer in list(branch)[1:]:
+                nn.init.constant_(layer.weight, 0.2)
+        self.project = nn.Conv2d(2 * channels, c2, 1, bias=False)
+        nn.init.zeros_(self.project.weight)
+
+    def _add_context(self, x: torch.Tensor) -> torch.Tensor:
+        """Fuse horizontally and vertically aggregated features into the native C2f output."""
+        horizontal, vertical = self.reduce(x).chunk(2, dim=1)
+        horizontal = F.interpolate(self.horizontal(horizontal), size=x.shape[-2:], mode="nearest")
+        vertical = F.interpolate(self.vertical(vertical), size=x.shape[-2:], mode="nearest")
+        return x + self.project(torch.cat((horizontal, vertical), dim=1))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply directional context after the native C2f computation."""
+        return self._add_context(super().forward(x))
+
+    def forward_split(self, x: torch.Tensor) -> torch.Tensor:
+        """Retain directional context when exporting with explicit channel splits."""
+        return self._add_context(super().forward_split(x))
 
 
 class C2fPooledContext(C2f):
