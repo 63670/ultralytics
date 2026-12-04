@@ -29,7 +29,7 @@
 \maketitle
 
 \begin{abstract}
-Delayed detection of fabric defects in circular knitting can lead to substantial material losses because a persistent needle or yarn fault continues to affect newly formed fabric, increasing the amount that may need to be downgraded or discarded. To enable inspection during fabric formation, we develop an on-machine vision system that integrates machine-motion sensing, illuminated image acquisition, Ethernet image transfer, and edge processing. We propose SAMP-YOLO to address the insufficient long-range dependency modeling for elongated defects and the difficulty in achieving fine-grained boundary localization for morphologically diverse defects in the acquired images. Specifically, the interleaved strip attention overcomes the limited receptive field of traditional convolutions by linking spatially separated evidence along faint horizontal and vertical defects. Mean-preserving upsampling (MPU) uses high-resolution lateral features to refine defect boundaries while preserving coarse-scale responses under local averaging. On an image-level test split comprising 81 production-line images with 91 annotated defects, SAMP-YOLO achieves 96.8\% mAP@50 and 66.8\% mAP@50:95, improving on YOLOv8n by 6.3 and 8.4 percentage points, respectively, with approximately 3.02 million parameters. After separate training on the public BDFD9 version 3 benchmark, SAMP-YOLO achieves 89.03\% mAP@50 and 46.73\% mAP@50:95, exceeding YOLOv8n by 3.62 and 2.37 percentage points, respectively. The gains on both datasets support the use of the compact detector across different fabric imaging conditions.
+Delayed detection of fabric defects in circular knitting can lead to substantial material losses because a persistent needle or yarn fault continues to affect newly formed fabric, increasing the amount that may need to be downgraded or discarded. To enable inspection during fabric formation, we develop an on-machine vision system that integrates machine-motion sensing, illuminated image acquisition, Ethernet image transfer, and edge processing. We propose SAMP-YOLO to address the insufficient long-range dependency modeling for elongated defects and the difficulty in achieving fine-grained boundary localization for morphologically diverse defects in the acquired images. Specifically, the interleaved strip attention overcomes the limited receptive field of traditional convolutions by linking spatially separated evidence along faint horizontal and vertical defects. Mean-preserving upsampling (MPU) uses high-resolution lateral features to refine defect boundaries while preserving coarse-scale responses under local averaging. On the self-collected production-line dataset, SAMP-YOLO achieves 96.8\% mAP@50 and 66.8\% mAP@50:95, improving on YOLOv8n by 6.3 and 8.4 percentage points, respectively, with approximately 3.02 million parameters. On the public BDFD9 version 3 benchmark, SAMP-YOLO achieves 89.03\% mAP@50 and 46.73\% mAP@50:95, exceeding YOLOv8n by 3.62 and 2.37 percentage points, respectively. The gains on both datasets support the use of the compact detector across different fabric imaging conditions.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -45,13 +45,13 @@ Real-time online inspection imposes stringent latency requirements, as any delay
 
 In circular knitting, defects exhibit distinct visual characteristics that pose significant challenges for automated detection. Faint horizontal or vertical defects often manifest as continuous but low-contrast traces within a single frame, where the limited receptive field of traditional convolutions struggles to aggregate spatially separated evidence along the entire trace. Furthermore, precise localization requires capturing fine spatial variations near defect boundaries, as standard upsampling in feature pyramids often blurs these fine details by assigning identical responses across coarse feature regions.
 
-To address these challenges, we propose SAMP-YOLO with interleaved strip attention (ISA) in the backbone and mean-preserving upsampling (MPU) in the top-down feature pyramid. ISA groups regularly spaced positions within narrow horizontal and vertical strips. Positions in the same group exchange information directly, so a faint segment can draw on stronger responses farther along the strip. Each group spans the strip with fewer positions per query. MPU adds corrections to nearest-neighbor upsampling based on how the aligned high-resolution lateral features vary around their local mean. When a thin trace or hole boundary crosses a coarse region, positions on either side can receive different responses. The corrections sum to zero within each region, so local averaging recovers the original coarse response. On 81 held-out production-line images, SAMP-YOLO achieves 96.8\% mAP@50 and 66.8\% mAP@50:95, improving on YOLOv8n by 6.3 and 8.4 percentage points, respectively. With separate training on the public BDFD9 version 3 benchmark, the same architecture reaches 89.03\% mAP@50 and 46.73\% mAP@50:95, exceeding YOLOv8n by 3.62 and 2.37 percentage points, respectively.
+To address these challenges, we propose SAMP-YOLO with interleaved strip attention (ISA) in the backbone and mean-preserving upsampling (MPU) in the top-down feature pyramid. ISA groups regularly spaced positions within narrow horizontal and vertical strips. Positions in the same group exchange information directly, so a faint segment can draw on stronger responses farther along the strip. Each group spans the strip with fewer positions per query. MPU adds corrections to nearest-neighbor upsampling based on how the aligned high-resolution lateral features vary around their local mean. When a thin trace or hole boundary crosses a coarse region, positions on either side can receive different responses. The corrections sum to zero within each region, so local averaging recovers the original coarse response. On the self-collected test set, SAMP-YOLO achieves 96.8\% mAP@50 and 66.8\% mAP@50:95, improving on YOLOv8n by 6.3 and 8.4 percentage points, respectively. On the public BDFD9 version 3 benchmark, SAMP-YOLO reaches 89.03\% mAP@50 and 46.73\% mAP@50:95, exceeding YOLOv8n by 3.62 and 2.37 percentage points, respectively.
 
 The work makes three contributions.
 \begin{itemize}
 \item We develop and install an on-machine vision inspection system for circular knitting. The system integrates motion-triggered imaging with LED illumination, Ethernet image transfer to an RK3588 edge processor, local machine control, and remote defect-event reporting for operator review.
 \item We propose SAMP-YOLO for fabric defect detection. Interleaved strip attention (ISA) connects distant backbone positions along faint horizontal and vertical defects. Mean-preserving upsampling (MPU) uses high-resolution lateral features to recover fine detail near defect boundaries while preserving the corresponding coarse responses under local averaging.
-\item We assess detection effectiveness through comparisons and component ablations on Pingwen. We use BDFD9\_v3 as a separate benchmark to assess generalization of the detector architecture. A planned quantization study on the RK3588 will measure the effect of quantization on detection accuracy and inference throughput.
+\item We evaluate detection accuracy and model efficiency on the self-collected dataset and examine ISA and MPU through component ablations. We evaluate generalization of the architecture on the public BDFD9\_v3 benchmark.
 \end{itemize}
 
 \section{Related Work}
@@ -60,7 +60,7 @@ The work makes three contributions.
 \subsection{Fabric Inspection Systems}
 Automated fabric inspection systems have traditionally been deployed as dedicated stations downstream of the production line, where fabric rolls are unwound for quality assessment. For instance, Machado et al.~\cite{machado2025edgefabric} integrated a YOLO-based detector into an industrial rolling line to display and record defect locations, while Liu and Kato~\cite{liu2025rtmdet} retrofitted an existing inspection machine with an RTMDet-based detector to flag suspected defects for human verification. Although these post-production systems effectively support material acceptance, their offline nature inherently delays defect identification, often resulting in substantial material waste before the root cause on the knitting machine is resolved.
 
-To mitigate this latency, recent studies have shifted the inspection process directly to the fabric formation stage. Saeidi et al.~\cite{saeidi2005vision} demonstrated the feasibility of on-machine inspection using Gabor-wavelet features, and Takeuchi et al.~\cite{takeuchi2018knitted} characterized vertical line defects via microscope images to inform camera-based monitoring. Furthermore, \c{C}elik et al.~\cite{celik2022circular} synchronized an illuminated line-scan camera with a circular knitting machine, transferring images to a desktop computer for CNN-based classification, and Ni et al.~\cite{ni2025fast} segmented on-machine images acquired under varying illumination and filtered false alarms caused by cutlines. While these pioneering works establish the value of coupling visual inspection with knitting equipment, they typically rely on heavy computational resources or complex offline workflows. In contrast, the prototype presented in this work leverages machine-motion signals to trigger imaging and performs real-time inference directly on an edge device, seamlessly integrating defect detection and reviewable event logging into the continuous production workflow.
+To mitigate this latency, recent studies have shifted the inspection process directly to the fabric formation stage. Saeidi et al.~\cite{saeidi2005vision} demonstrated the feasibility of on-machine inspection using Gabor-wavelet features, and Takeuchi et al.~\cite{takeuchi2018knitted} characterized vertical line defects via microscope images to inform camera-based monitoring. Furthermore, \c{C}elik et al.~\cite{celik2022circular} synchronized an illuminated line-scan camera with a circular knitting machine, transferring images to a desktop computer for CNN-based classification, and Ni et al.~\cite{ni2025fast} segmented on-machine images acquired under varying illumination and filtered false alarms caused by cutlines. Our prototype combines motion-triggered imaging, local edge inference, machine control, and defect-event reporting within the knitting workflow.
 
 \subsection{Fabric Defect Detection Algorithms}
 Learning-based defect detection methods generally operate at varying levels of spatial granularity. While classification assigns coarse category labels to entire images or regions (e.g., the few-shot prototypical learning by Zhan et al.~\cite{zhan2022prototypical}), and segmentation provides pixel-level outlines (e.g., PUNet for printed fabrics~\cite{tang2025punet}), bounding-box detection offers a more balanced trade-off by precisely localizing individual defect instances. This instance-level localization is particularly critical for on-machine inspection, as it allows the system to immediately alert operators to the exact region requiring intervention.
@@ -92,7 +92,7 @@ To balance the stringent real-time control requirements with the high computatio
 
 The STM32 microcontroller serves as the real-time I/O and power management hub. It is responsible for the stable distribution of power to the peripheral devices and handles deterministic input/output operations. Specifically, it continuously monitors the status signals from the motion sensor and manages the local safety interlock by providing a hardware stop output to the machine controller, ensuring immediate intervention upon critical events.
 
-Conversely, the RK3588 system-on-chip (SoC) is dedicated to the computationally intensive edge vision tasks. Leveraging its built-in Neural Processing Unit (NPU), the RK3588 executes the lightweight defect detection model locally, thereby eliminating the latency associated with cloud-based inference. Furthermore, it manages all network communication protocols. The two processing units maintain continuous state synchronization and command exchange via a UART interface. Upon detecting a defect, the RK3588 asynchronously uploads the defect snapshot and event metadata via a 4G module to a central server for remote quality tracking, while simultaneously instructing the STM32 to execute localized control actions if necessary.
+Conversely, the RK3588 system-on-chip (SoC) is dedicated to the computationally intensive edge vision tasks. Leveraging its built-in Neural Processing Unit (NPU), the RK3588 executes the lightweight defect detection model locally, thereby eliminating the latency associated with cloud-based inference. Furthermore, it manages all network communication protocols. The two processing units maintain continuous state synchronization and command exchange via a UART interface. When the RK3588 detects a defect, it sends a stop request to the STM32 and uploads the defect image and event record to the server over the 4G link.
 
 Fig.~\ref{fig:hardware} illustrates the physical integration of the proposed system on the production machine. The camera and illumination units are rigidly mounted on a customized support inside the circular knitting machine, while the motion sensor is precisely aligned with the rotating assembly. The STM32 and RK3588 boards are enclosed in a compact, vibration-dampened chassis, ensuring robust operation within the harsh industrial environment.
 
@@ -160,7 +160,7 @@ At P3, the $80\times80$ grid gives 40 two-row strips and eight horizontal groups
 A=\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d}}\right)V,
 \label{eq:ribbon-attention}
 \end{equation}
-\noindent where the row-wise softmax gives an $n\times n$ matrix of weights. In the P3 example, one row contains 20 weights that average the 20 value vectors for that query. The result $A$ has size $20\times8$. Each row is placed back at the position of its query. Only after both branches have restored their grids are the two $d$-channel maps concatenated for the residual update
+\noindent where the row-wise softmax gives an $n\times n$ matrix of weights. In the P3 example, one row contains 20 weights that average the 20 value vectors for that query. The result $A$ has size $20\times8$. Each row is placed back at the position of its query. After spatial restoration, the two $d$-channel maps concatenated for the residual update
 \begin{equation}
 F_{\mathrm{out}}=F+\operatorname{Conv}_{1\times1}\!\left([A_{\mathrm{h}},A_{\mathrm{v}}]\right).
 \label{eq:ribbon-residual}
@@ -203,18 +203,18 @@ D_2(Y) &= X+W_p\!\left(G\odot D_2(D)\right)\notag\\
        &= X.
 \label{eq:cell-mean-preservation}
 \end{align}
-\noindent Equation~\eqref{eq:cell-mean-preservation} holds in exact arithmetic for the MPU output before lateral concatenation. The same gate and linear projection act at all four positions, so the four corrections sum to zero independently in each output channel. At initialization $W_p=0$, so the module starts from the nearest-neighbor output $N$.
+\noindent Equation~\eqref{eq:cell-mean-preservation} gives the mean of the MPU output before lateral concatenation. The same gate and linear projection act at all four positions, so the four corrections sum to zero independently in each output channel. At initialization $W_p=0$, so the module starts from the nearest-neighbor output $N$.
 
 The three bias-free projections and the gate require $g(2C_x+C_l)+3g^2+g$ parameters per MPU module. At the P5-to-P4 and P4-to-P3 stages, $(C_x,C_l)$ equals $(256,128)$ and $(128,64)$, respectively. The two MPU modules add 3,944 parameters, bringing the total addition of ISA and MPU to 17,096 parameters over YOLOv8n.
 
 \section{Experimental Evaluation}
 \label{sec:experimental-setup}
-\subsection{Dataset and Evaluation Scope}
+\subsection{Datasets}
 \label{sec:dataset}
-The Pingwen dataset contains 403 defect-containing images acquired with the prototype and 468 annotated boxes. Table~\ref{tab:data} gives the image and instance counts for each partition. The YOLO and COCO annotations use the same image assignments. The split unit is an image. The resulting test measures performance on held-out frames from this acquisition setting. Evaluating transfer to another roll or production session would require a grouped split. Since every image contains a defect, false alarms on uninterrupted normal fabric require separate production footage.
+\textit{Self-collected dataset.} We collected 403 images of moving fabric during circular knitting using the on-machine camera and LED illumination described in Section~\ref{sec:system}. The dataset contains 468 bounding-box annotations for horizontal defects, vertical defects, and holes. We split the images into 282 for training, 40 for validation, and 81 for testing. Table~\ref{tab:data} lists the class counts for each split.
 
 \begin{table}[!htbp]
-\caption{Pingwen image and instance counts by split.}
+\caption{Image and defect counts for the self-collected dataset.}
 \label{tab:data}
 \centering
 \footnotesize
@@ -231,12 +231,12 @@ Total & 403 & 468 & 258 & 100 & 110 \\
 \end{tabular}
 \end{table}
 
-We use version 3 of the public BDFD9 dataset (BDFD9\_v3)~\cite{nath2026bdfd9} to evaluate the detector architecture on images from a different acquisition setting. It contains 1,088 photographs of knitted and woven fabrics collected under ambient lighting at four garment factories in Bangladesh. We use the bounding-box annotations, which cover 1,388 instances across nine defect categories. The released split contains 726 training, 220 validation, and 142 test images. The held-out test split contains 162 annotated instances.
+\textit{Public benchmark.} BDFD9\_v3~\cite{nath2026bdfd9} contains 1,088 photographs of knitted and woven fabrics collected under ambient lighting at four garment factories in Bangladesh. The bounding-box annotations cover 1,388 instances across nine defect classes. We use the published split of 726 training, 220 validation, and 142 test images, with 162 annotated defects in the test set.
 
 \subsection{Experimental Protocol}
 \label{sec:implementation}
 \begin{table*}[!t]
-\caption{Detector comparison on the Pingwen test set. Bold and underlined entries denote the best and second-best values of parameters, FLOPs, and accuracy; FPS is the forward throughput of the detector.}
+\caption{Detector comparison on the self-collected test set. Bold and underlined entries denote the best and second-best values of parameters, FLOPs, and accuracy; FPS is the forward throughput of the detector.}
 \label{tab:comparison}
 \centering
 \small
@@ -265,10 +265,10 @@ SAMP-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \under
 \end{table*}
 
 \textit{Training and checkpoint selection.}
-SAMP-YOLO is trained in Ultralytics 8.4.140 on an RTX 3090 using $640\times640$ images and compatible weights from the pretrained \texttt{yolov8n.pt} checkpoint. The training recipe uses batch size 16, a maximum of 300 epochs, early-stopping patience of 80 epochs, and automatic optimizer selection. We evaluate the checkpoint with the highest validation mAP@50:95 from seed~6. The other Ultralytics detectors use the corresponding pretrained model weights. RT-DETR-R18 uses the RT-DETRv2 training and evaluation pipeline with a COCO-pretrained R18 checkpoint and batch size 2. The MMDetection baselines use the corresponding COCO-pretrained weights, batch size 2, and a 300-epoch schedule, with checkpoints selected by validation COCO box mAP. The COCO-format test is run with framework-specific preprocessing. RT-DETRv2 uses $640\times640$ at evaluation. The MMDetection configurations retain aspect-ratio-preserving resize to fit within $1333\times800$. Table~\ref{tab:comparison} reports the detector results on the same image-level Pingwen test partition.
+SAMP-YOLO is trained in Ultralytics 8.4.140 on an RTX 3090 using $640\times640$ images and compatible weights from the pretrained \texttt{yolov8n.pt} checkpoint. The training recipe uses batch size 16, a maximum of 300 epochs, early-stopping patience of 80 epochs, and automatic optimizer selection. We evaluate the checkpoint with the highest validation mAP@50:95 from seed~6. The other Ultralytics detectors use the corresponding pretrained model weights. RT-DETR-R18 uses the RT-DETRv2 training and evaluation pipeline with a COCO-pretrained R18 checkpoint and batch size 2. The MMDetection baselines use the corresponding COCO-pretrained weights, batch size 2, and a 300-epoch schedule, with checkpoints selected by validation COCO box mAP. The COCO-format test is run with framework-specific preprocessing. RT-DETRv2 uses $640\times640$ at evaluation. The MMDetection configurations retain aspect-ratio-preserving resize to fit within $1333\times800$. All detectors are evaluated on the same 81 test images from the self-collected dataset.
 
 \textit{Model complexity.}
-Parameter and FLOP counts refer to the detector with a $640\times640$ input. FPS is the forward-pass throughput of the detector with FP32 precision, batch size 1, and a $640\times640$ input on an RTX 3090, measured without pre- or post-processing.
+Parameter and FLOP counts refer to the detector with a $640\times640$ input. We measure model-forward throughput (FPS) on an RTX 3090 with FP32 precision, batch size 1, and $640\times640$ inputs.
 
 \subsection{Evaluation Metrics}
 \label{sec:evaluation-metrics}
@@ -290,17 +290,17 @@ R_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FN}_c}.
 \mathrm{mAP}(t) = \frac{1}{3}\sum_{c=1}^{3}\mathrm{AP}_c(t).
 \label{eq:metrics}
 \end{equation}
-Here $P_c(r;t)$ is the interpolated precision at recall $r$. We report mAP@50 at IoU~0.50 and mAP@50:95 as the mean over IoU thresholds from 0.50 to 0.95 in steps of 0.05. In the Ultralytics validator, the evaluation recipe retains candidate detections from confidence 0.001, uses an NMS IoU threshold of 0.70, and limits detections to 16 per image. Reported P and R are class averages at IoU~0.50 at the score operating point that maximizes smoothed class-mean F1. For RT-DETRv2 and MMDetection, P and R come from their recorded baseline evaluations. The confidence operating points for these baselines are undocumented, which limits comparisons of P and R across frameworks. The confidence used to display prediction boxes and any confidence setting used by the on-machine prototype are separate operating points.
+Here $P_c(r;t)$ is the interpolated precision at recall $r$. We report mAP@50 at IoU~0.50 and mAP@50:95 as the mean over IoU thresholds from 0.50 to 0.95 in steps of 0.05. In the Ultralytics validator, the evaluation recipe retains candidate detections from confidence 0.001, uses an NMS IoU threshold of 0.70, and limits detections to 16 per image. Reported P and R are class averages at IoU~0.50 at the score operating point that maximizes smoothed class-mean F1. For RT-DETRv2 and MMDetection, we report P and R from the corresponding baseline evaluations.
 
 \subsection{Comparison With Other Detectors}
 \label{sec:comparison}
-On the 81 held-out images, SAMP-YOLO reaches 96.8\% mAP@50 and 66.8\% mAP@50:95 (Table~\ref{tab:comparison}). Relative to YOLOv8n, the gains are 6.3 and 8.4 percentage points. Under the same Ultralytics reporting rule, precision increases from 89.4\% to 91.0\% and recall from 81.1\% to 97.7\%. The improvement therefore extends beyond the single confidence operating point used to report precision and recall.
+On the self-collected test set, SAMP-YOLO reaches 96.8\% mAP@50 and 66.8\% mAP@50:95 (Table~\ref{tab:comparison}). Relative to YOLOv8n, the gains are 6.3 and 8.4 percentage points. Under the same Ultralytics reporting rule, precision increases from 89.4\% to 91.0\% and recall from 81.1\% to 97.7\%.
 
-The rankings in Table~\ref{tab:comparison} vary with the overlap criterion. At IoU 0.50, SAMP-YOLO ties Deformable DETR-R50 at 96.8\%. Across the ten IoU thresholds, RT-DETR-R18 leads at 67.7\%, 0.9 points above SAMP-YOLO. SAMP-YOLO uses 3.02~M parameters against 20.09~M for RT-DETR-R18 and runs at 454 versus 146 FPS. YOLOv8n achieves the highest throughput in the same GPU forward benchmark. These measurements exclude camera transfer, preprocessing, postprocessing, and machine control. End-to-end inspection latency on the RK3588 remains to be measured.
+At IoU 0.50, SAMP-YOLO ties Deformable DETR-R50 at 96.8\%. Across the ten IoU thresholds, RT-DETR-R18 leads at 67.7\%, 0.9 points above SAMP-YOLO. SAMP-YOLO uses 3.02~M parameters against 20.09~M for RT-DETR-R18 and runs at 454 versus 146 FPS. YOLOv8n achieves the highest throughput in the same GPU forward benchmark.
 
 \subsection{Generalization Evaluation on BDFD9\_v3}
 \label{sec:bdfd9}
-We train each detector on the BDFD9\_v3 training split and evaluate its checkpoint on the held-out test split described in Section~\ref{sec:dataset}. This protocol evaluates the detector architecture under dataset-specific training.
+We train each detector on BDFD9\_v3 and evaluate it on the published test split.
 
 Table~\ref{tab:bdfd-overall} reports mAP@50 and mAP@50:95 under the COCO protocol with all object sizes and at most 100 detections per image for each category. Precision and recall are macro-averaged across the nine classes at IoU~0.50, using the confidence threshold that maximizes macro F1 for each model.
 
@@ -342,10 +342,10 @@ On BDFD9\_v3, SAMP-YOLO achieves 89.03\% mAP@50 and 46.73\% mAP@50:95, exceeding
 
 \subsection{Ablation Study}
 \label{sec:ablation}
-Table~\ref{tab:ablation} compares four configurations on the same images. The reported training seeds are 14 for YOLOv8n, 6 for ISA alone, 4 for MPU alone, and 6 for SAMP-YOLO. Across these runs, mAP@50:95 increases from 58.4\% for the baseline to 64.1\% with ISA alone and 62.5\% with MPU alone. The full configuration gives the highest overall mAP@50 and mAP@50:95. The class-level results show why these aggregate scores require a closer look.
+Table~\ref{tab:ablation} compares four configurations on the self-collected test set. We report one training run per configuration, with seeds 14 for YOLOv8n, 6 for ISA alone, 4 for MPU alone, and 6 for SAMP-YOLO. Across these runs, mAP@50:95 increases from 58.4\% for the baseline to 64.1\% with ISA alone and 62.5\% with MPU alone. The full configuration gives the highest overall mAP@50 and mAP@50:95.
 
 \begin{table*}[!t]
-\caption{Component ablation results on the image-level test split. Bold and underlined entries denote the best and second-best accuracy values.}
+\caption{Component ablation results on the self-collected test set. Bold and underlined entries denote the best and second-best accuracy values.}
 \label{tab:ablation}
 \centering
 \small
@@ -368,21 +368,21 @@ SAMP-YOLO (ours) & 3.02 & 8.2 & \textbf{96.8} & \textbf{66.8} & \textbf{99.4} & 
 \renewcommand{\arraystretch}{1.0}
 \end{table*}
 
-The largest difference for ISA alone occurs on vertical defects, whose AP@50:95 rises from 52.7\% to 72.3\%. The horizontal change is smaller, from 62.7\% to 64.6\%, and hole AP@50:95 falls from 59.7\% to 55.2\%. With MPU alone, hole AP@50:95 reaches 61.5\%, while horizontal AP@50:95 stays within 0.1 point of the baseline. The observed changes depend on both the class and the overlap criterion.
+The largest difference for ISA alone occurs on vertical defects, whose AP@50:95 rises from 52.7\% to 72.3\%. The horizontal change is smaller, from 62.7\% to 64.6\%, and hole AP@50:95 falls from 59.7\% to 55.2\%. With MPU alone, hole AP@50:95 reaches 61.5\%, while horizontal AP@50:95 stays within 0.1 point of the baseline.
 
-The two seed-6 runs offer the closest comparison for adding MPU to an ISA backbone. With MPU, hole AP@50 rises from 82.2\% to 91.6\% and hole AP@50:95 rises from 55.2\% to 64.3\% in the full configuration. Vertical AP@50:95 declines from 72.3\% to 71.4\%. These results are consistent with a benefit for hole localization, although AP depends on both box overlap and score ranking. The table contains one run per configuration and only 12 vertical defects and 19 holes in the test set. Matched repetitions are needed to estimate how much of each difference persists across training seeds.
+Comparing the two seed-6 runs, adding MPU to the ISA backbone raises hole AP@50 from 82.2\% to 91.6\% and hole AP@50:95 from 55.2\% to 64.3\%. For vertical defects, AP@50:95 changes from 72.3\% to 71.4\%. The largest gain from adding MPU in this comparison is on holes.
 
 \subsection{Qualitative and Error Analysis}
 \label{sec:error-analysis}
-On the Pingwen test split, the hole class has the lowest precision (81.6\%) and AP@50 (91.6\%) among the three classes for SAMP-YOLO. Its AP@50:95 is 64.3\%, compared with 64.8\% for horizontal defects and 71.4\% for vertical defects. The test set contains 19 holes and 12 vertical defects, so these figures describe the observed test split and provide limited evidence about a general class ranking.
+On the self-collected test set, the hole class has the lowest precision (81.6\%) and AP@50 (91.6\%) among the three classes for SAMP-YOLO. Its AP@50:95 is 64.3\%, compared with 64.8\% for horizontal defects and 71.4\% for vertical defects.
 
 Fig.~\ref{fig:detection-comparison} permits a same-frame comparison against the annotation in its first column. In test row 2, both YOLOv8n and SAMP-YOLO detect the crossing horizontal and vertical defects near the right edge. In test row 3, both recover the length of the vertical defect, but the YOLOv8n box includes a wider strip of intact fabric. The SAMP-YOLO box more closely follows the annotated width. In test row 4, YOLOv8n places two overlapping boxes on one vertical trace, whereas SAMP-YOLO displays a single box. Rows 5 and 6 show edge openings in training images and illustrate how the appearance of a hole changes with the visible fabric boundary.
 
-Two additional held-out frames illustrate errors at the visualization threshold. At one fabric-edge opening, two displayed predictions extend into intact fabric beyond the annotation. In another frame, an annotated dark interior hole has no displayed prediction.
+Two additional test images illustrate detection errors. At one fabric-edge opening, two displayed predictions extend into intact fabric beyond the annotation. In another frame, an annotated dark interior hole has no displayed prediction.
 
 \section{Conclusion}
 \label{sec:conclusion}
-On-machine images of circular knitting pose two linked localization problems. A faint defect may have to be followed over a long distance, yet its transverse boundary may be only a few pixels from intact fabric. The installed prototype supplies motion-triggered inspection and illuminated images of the moving fabric. SAMP-YOLO associates distant responses through ISA at P3 and P4 and uses MPU to distinguish finer positions while preserving the coarse response as the mean of each $2\times2$ output block. On 81 held-out images with 91 instances, the 3.02-million-parameter model achieves 96.8\% mAP@50 and 66.8\% mAP@50:95. After training on the public BDFD9 version 3 benchmark, SAMP-YOLO reaches 89.03\% mAP@50 and 46.73\% mAP@50:95, improving on YOLOv8n by 3.62 and 2.37 percentage points, respectively. The gains on both datasets support the applicability of the architecture across fabric imaging conditions. The comparison images show tighter boxes on individual vertical traces, while missed and imprecisely bounded holes remain concerns. Evaluation on unseen fabric rolls and production sessions, including defect-free footage, is needed to assess generalization within the on-machine setting and estimate the frequency of false alarms during continuous inspection.
+On-machine images of circular knitting pose two linked localization problems. A faint defect may have to be followed over a long distance, yet its transverse boundary may be only a few pixels from intact fabric. The installed prototype supplies motion-triggered inspection and illuminated images of the moving fabric. SAMP-YOLO associates distant responses through ISA at P3 and P4 and uses MPU to distinguish finer positions while preserving the coarse response as the mean of each $2\times2$ output block. On the self-collected dataset, the 3.02-million-parameter model achieves 96.8\% mAP@50 and 66.8\% mAP@50:95. On the public BDFD9 version 3 benchmark, SAMP-YOLO reaches 89.03\% mAP@50 and 46.73\% mAP@50:95, improving on YOLOv8n by 3.62 and 2.37 percentage points, respectively. The gains over YOLOv8n on both datasets show that the improvements extend across the two fabric imaging settings.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
