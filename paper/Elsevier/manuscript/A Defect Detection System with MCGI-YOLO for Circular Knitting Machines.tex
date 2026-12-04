@@ -70,7 +70,7 @@
 \cortext[1]{Corresponding authors: Jing Lin, Diyu Li, and Chunhua He.}
 
 \begin{abstract}
-Conventional fabric inspection is typically performed after knitting, meaning that persistent needle or yarn abnormalities often accumulate substantial material waste before discovery. To address this issue, we present a defect detection system that integrates real-time inspection directly into the circular knitting process. The system combines rotation-activated detection, image acquisition, edge inference, and local machine stop control to limit defective fabric production. To enable efficient inference on resource-constrained edge devices, we propose \model, a lightweight detector guided by systematic observations of knitting defect morphologies. It incorporates a morphology-aware context encoding (MCE) module to capture the spatial continuity of elongated horizontal and vertical defects, and a gated interpolation upsampling (GIU) module for content-adaptive feature reconstruction across diverse scales. On a self-collected dataset, \model achieves 97.2\% mAP@50 and 65.5\% mAP@50:95, outperforming YOLOv8n by 6.7 and 7.1 percentage points, respectively. After INT8 quantization, the model maintains 96.7\% mAP@50 with an inference throughput of 23 FPS on the edge device. These results demonstrate the potential of the proposed system for scalable real-time defect detection on circular knitting machines in the textile industry.
+Conventional fabric inspection is typically performed after knitting, meaning that persistent needle or yarn abnormalities often accumulate substantial material waste before discovery. To address this issue, we present a defect detection system that integrates real-time inspection directly into the circular knitting process. The system combines rotation-activated detection, image acquisition, edge inference, and local machine stop control to limit defective fabric production. To enable efficient inference on resource-constrained edge devices, we propose \model, a lightweight detector guided by systematic observations of knitting defect morphologies. It incorporates a morphology-aware context encoding (MCE) module to capture the spatial continuity of elongated horizontal and vertical defects, and a gated interpolation upsampling (GIU) module for content-adaptive feature reconstruction across diverse scales. On a self-collected dataset, \model achieves 97.2\% mAP@50 and 65.5\% mAP@50:95, outperforming YOLOv8n by 6.7 and 7.1 percentage points, respectively. On the public BDFD9 v3 dataset, \model achieves 90.9\% mAP@50 and 45.7\% mAP@50:95. The INT8 production-line model maintains 96.7\% mAP@50 and reaches 23 FPS on the RK3566 edge device. These results demonstrate the potential of the proposed system for scalable real-time defect detection on circular knitting machines in the textile industry.
 \end{abstract}
 \begin{keywords}
 Circular knitting machine \sep Edge computing \sep Fabric defect detection \sep Morphology-aware context encoding (MCE) \sep Gated interpolation upsampling (GIU) \sep YOLO
@@ -105,7 +105,7 @@ The main contributions of our work are as follows:
   \item We evaluate INT8 deployment on the edge device in terms of detection accuracy and inference throughput, providing experimental evidence to support scalable real-time defect detection on circular knitting machines.
 \end{enumerate}
 
-The remainder of this paper is organized as follows. Section~\ref{sec:related-work} reviews fabric inspection systems and defect detection algorithms. Section~\ref{sec:system-design} describes the hardware design and operational workflow. Section~\ref{sec:method} presents the defect morphology analysis and \model. Section~\ref{sec:results} reports detector comparisons, component ablations, and on-device evaluation. Section~\ref{sec:conclusion} concludes the paper.
+The remainder of this paper is organized as follows. Section~\ref{sec:related-work} reviews fabric inspection systems and defect detection algorithms. Section~\ref{sec:system-design} describes the hardware design and operational workflow. Section~\ref{sec:method} presents the defect morphology analysis and \model. Section~\ref{sec:results} reports detector comparisons on two datasets, component ablations, and on-device evaluation. Section~\ref{sec:conclusion} concludes the paper.
 
 \section{Related Work}
 \label{sec:related-work}
@@ -301,11 +301,13 @@ G_{\mathrm{init}}=0.05,\qquad Y_{\mathrm{init}}=0.95N+0.05L,
 \label{sec:results}
 \subsection{Experimental Setup}
 \label{sec:experimental-setup}
-\subsubsection{Dataset}
-The dataset was collected from a real circular-knitting production line and covers three defect categories: horizontal defects (\emph{row}), vertical defects (\emph{col}), and holes (\emph{hole}). It comprises 403 images with 468 annotated defect instances, divided into training, validation, and test sets of 282, 40, and 81 images, respectively, as summarized in Table~\ref{tab:data}.
+\subsubsection{Datasets}
+The production-line dataset was collected from a real circular-knitting production line and covers three defect categories: horizontal defects (\emph{row}), vertical defects (\emph{col}), and holes (\emph{hole}). It comprises 403 images with 468 annotated defect instances, divided into training, validation, and test sets of 282, 40, and 81 images, respectively, as summarized in Table~\ref{tab:data}.
+
+BDFD9 v3~\cite{nath2026bdfd9} provides 1,088 photographs of knitted and woven fabrics from four garment factories, with 1,388 annotated bounding boxes across nine defect classes. We use the published split of 726 training, 220 validation, and 142 test images. The test split contains 162 annotated defects.
 
 \begin{table}[pos=!htbp]
-\caption{Dataset split and defect-instance counts.}
+\caption{Production-line dataset split and defect-instance counts.}
 \label{tab:data}
 \centering
 \footnotesize
@@ -371,13 +373,16 @@ R &= \frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}},
 \mathrm{mAP} &= \frac{1}{N_c}\sum_{c=1}^{N_c}\mathrm{AP}_c,
 \label{eq:metrics}
 \end{align}
-\noindent where TP, FP, and FN denote true-positive, false-positive, and false-negative counts, respectively; $\mathrm{AP}_c$ is the AP of class $c$, and $N_c=3$. mAP@50 uses an IoU threshold of 0.5, while mAP@50:95 averages mAP over IoU thresholds from 0.50 to 0.95 in steps of 0.05.
+\noindent where TP, FP, and FN denote true-positive, false-positive, and false-negative counts, respectively; $\mathrm{AP}_c$ is the AP of class $c$, and $N_c$ is the number of evaluated classes. mAP@50 uses an IoU threshold of 0.5, while mAP@50:95 averages mAP over IoU thresholds from 0.50 to 0.95 in steps of 0.05.
 
 P, R, AP, and mAP values are reported as percentages. In comparison tables, bold and underlined values indicate the best and second-best results, respectively. Model parameters and FLOPs are reported in millions (M) and billions (G), respectively, and measured at $640\times640$ input resolution using each model's respective framework. FPS denotes model-inference throughput. It is measured with batch size 1 and $640\times640$ inputs using FP32 models on an RTX 3090 for detector comparisons and INT8 RKNN models on the RK3566 for deployment comparisons.
 
+For BDFD9 v3, we report COCO bounding-box AP across all object sizes with up to 100 detections per image. Macro precision, recall, and F1 use an IoU threshold of 0.50 and a shared confidence threshold selected to maximize macro F1 for each detector. F1 is also reported as a percentage.
+
 \subsection{Comparison With Other Detectors}
+\subsubsection{Production-Line Dataset}
 \begin{table*}[width=\textwidth,pos=!tbp]
-\caption{Accuracy, complexity, and inference throughput comparison on the test set.}
+\caption{Detector comparison on the production-line test set.}
 \label{tab:comparison}
 \centering
 \footnotesize
@@ -421,6 +426,70 @@ Table~\ref{tab:comparison} reports the test set accuracy, model complexity, and 
 
 As illustrated in Fig.~\ref{fig:qualitative}, \model produces fewer fragmented boxes and tighter localization on elongated defects and holes, consistent with the aggregate results. The accuracy--throughput tradeoffs for both mAP metrics are summarized in Fig.~\ref{fig:fps-accuracy}.
 
+\subsubsection{BDFD9 v3}
+\label{sec:bdfd9}
+We train and evaluate \model separately on BDFD9 v3 to assess detection across a wider range of fabric types and defect classes. As shown in Table~\ref{tab:bdfd-overall}, \model achieves the highest mAP@50 (90.9\%) and an mAP@50:95 of 45.7\%, improving on YOLOv8n by 5.5 and 1.3 percentage points, respectively. Recall increases from 81.4\% to 88.5\%. RT-DETRv2-R18vd attains the highest mAP@50:95 at 48.3\%. At its macro-F1 operating point (confidence 0.38939), \model achieves a macro F1 of 87.5\%. This checkpoint has 3.01 million parameters after inference-time fusion and requires 8.1 GFLOPs, with an inference throughput of 344 FPS on the RTX 3090.
+
+\begin{table}[pos=!htbp]
+\caption{Overall detection accuracy on BDFD9 v3.}
+\label{tab:bdfd-overall}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.06}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Model & P & R & mAP@50 & mAP@50:95 \\
+\midrule
+YOLOv9t & 86.5 & 80.7 & 85.4 & 44.6 \\
+YOLOv10n & 82.2 & 76.3 & 82.5 & 43.0 \\
+YOLO11n & \textbf{92.6} & 81.6 & 85.9 & 44.8 \\
+YOLO12n & 81.7 & 81.7 & 83.9 & 43.5 \\
+YOLO26n & 90.4 & 78.5 & 86.4 & 45.8 \\
+RT-DETRv2-R18vd~\cite{rtdetrrepository} & 88.2 & 86.3 & 87.9 & \textbf{48.3} \\
+DETR-R50 & \underline{91.4} & \underline{90.6} & 89.1 & 45.3 \\
+Deformable DETR-R50 & 90.7 & \textbf{91.7} & \underline{89.5} & \underline{46.4} \\
+Faster R-CNN-R50 & 89.8 & 86.7 & 88.6 & 40.2 \\
+YOLOv8n (Baseline) & 91.2 & 81.4 & 85.4 & 44.4 \\
+\midrule
+\model & 87.0 & 88.5 & \textbf{90.9} & 45.7 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The class-level results in Table~\ref{tab:bdfd-class} show that AP@50:95 increases over YOLOv8n from 39.1\% to 50.6\% for Horizontal LineMark and from 31.3\% to 35.2\% for Vertical LineMark. The gains in both line-mark classes are consistent with the use of directional context to associate responses along elongated defects. AP@50:95 also increases for Hole (31.0\% to 33.0\%) and Oil Spot (66.6\% to 76.0\%). Rows marked with $^{\dagger}$ in Table~\ref{tab:bdfd-class} use earlier class-level evaluations.
+
+\begin{table*}[width=\textwidth,pos=!tb]
+\caption{Detection accuracy by defect class on BDFD9 v3.}
+\label{tab:bdfd-class}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.06}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\toprule
+Model & DropStitch & Hole & \shortstack[r]{Horizontal\\LineMark} & Knot & Oil Spot & Setup & Slub & \shortstack[r]{Vertical\\LineMark} & Yarn Dust \\
+\midrule
+Ground-truth instances & 14 & 15 & 15 & 15 & 14 & 15 & 15 & 33 & 26 \\
+\model\ AP@50 & 100.0 & 89.9 & 100.0 & 90.6 & 90.2 & 100.0 & 93.1 & 79.6 & 74.9 \\
+\midrule
+\multicolumn{10}{@{}l}{\textit{AP@50:95}} \\
+YOLOv9t$^{\dagger}$ & 54.7 & 26.3 & 46.1 & 25.3 & 72.8 & 58.5 & 47.0 & 29.9 & 34.1 \\
+YOLOv10n$^{\dagger}$ & \textbf{57.1} & 27.1 & 39.8 & 21.7 & 67.4 & 60.9 & 43.6 & 28.8 & 31.3 \\
+YOLO11n$^{\dagger}$ & 54.9 & 29.4 & 50.1 & 17.2 & 72.4 & 58.9 & 46.7 & 28.2 & \underline{37.4} \\
+YOLO12n$^{\dagger}$ & 51.8 & 31.4 & 44.5 & 20.4 & 70.9 & 63.5 & \underline{50.4} & \textbf{35.3} & 31.1 \\
+YOLO26n$^{\dagger}$ & 49.8 & 31.7 & 49.8 & 27.0 & 79.1 & 61.3 & 46.4 & 34.0 & 24.1 \\
+DETR-R50$^{\dagger}$ & 55.3 & 21.9 & 53.8 & 24.7 & \underline{90.0} & 55.9 & \textbf{52.3} & 32.8 & 17.1 \\
+Deformable DETR-R50 & 54.2 & 29.8 & \underline{58.5} & 22.0 & 88.3 & \textbf{65.2} & 48.8 & 24.3 & 26.2 \\
+Faster R-CNN-R50 & 47.7 & 31.5 & 35.3 & 18.8 & 73.3 & 57.3 & 40.9 & 28.5 & 28.6 \\
+RT-DETRv2-R18vd & 48.7 & \textbf{33.5} & \textbf{68.3} & 18.3 & \textbf{90.2} & 59.9 & 40.8 & 33.7 & \textbf{41.1} \\
+YOLOv8n (Baseline) & \underline{56.9} & 31.0 & 39.1 & \underline{28.3} & 66.6 & \underline{65.1} & 49.7 & 31.3 & 31.2 \\
+\midrule
+\model & 48.5 & \underline{33.0} & 50.6 & \textbf{30.1} & 76.0 & 56.7 & 49.8 & \underline{35.2} & 31.1 \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
 \subsection{Component Ablation}
 \label{sec:component-ablation}
 \begin{table*}[pos=!tbp]
@@ -450,7 +519,7 @@ The combination of MCE and GIU achieves the highest Hole AP@50 (93.5\%) and AP@5
 
 \subsection{Model Deployment and On-Device Performance}
 \label{sec:deployment}
-To deploy \model on the RK3566 edge device, the trained model is exported to ONNX with a fixed input size of $640\times640$ and then converted into an INT8 RKNN model using RKNN-Toolkit2 \cite{rockchiptoolkit2}. The converted \model and YOLOv8n baseline are evaluated on the same test set. Table~\ref{tab:rknn-deployment} reports the deployed models' overall detection accuracy and inference throughput. \model achieves 96.7\% mAP@50 and 64.0\% mAP@50:95, exceeding the deployed YOLOv8n baseline by 6.5 and 6.7 percentage points, respectively. Its overall precision and recall reach 97.6\% and 93.0\%. Relative to the PyTorch results in Table~\ref{tab:comparison}, the deployed \model shows reductions of approximately 0.5 and 1.5 percentage points in the two mAP metrics. On the RK3566, YOLOv8n and \model achieve 33 and 23 FPS, respectively.
+To deploy \model on the RK3566 edge device, the trained model is exported to ONNX with a fixed input size of $640\times640$ and then converted into an INT8 RKNN model using RKNN-Toolkit2 \cite{rockchiptoolkit2}. The converted \model and YOLOv8n baseline are evaluated on the production-line test set. Table~\ref{tab:rknn-deployment} reports the deployed models' overall detection accuracy and inference throughput. \model achieves 96.7\% mAP@50 and 64.0\% mAP@50:95, exceeding the deployed YOLOv8n baseline by 6.5 and 6.7 percentage points, respectively. Its overall precision and recall reach 97.6\% and 93.0\%. Relative to the PyTorch results in Table~\ref{tab:comparison}, the deployed \model shows reductions of approximately 0.5 and 1.5 percentage points in the two mAP metrics. On the RK3566, YOLOv8n and \model achieve 33 and 23 FPS, respectively.
 
 \begin{table}[pos=!htbp]
 \caption{Accuracy and inference throughput of INT8 models deployed on the RK3566.}
@@ -474,7 +543,7 @@ YOLOv8n & 88.3 & 81.3 & 90.2 & 57.3 & \textbf{33} \\
 \label{sec:conclusion}
 This paper presents a dedicated defect detection system that integrates quality inspection into circular-knitting production. The hardware combines global-shutter imaging, LED illumination, coaxial SerDes transmission, rotation-activated detection, and RK3566 edge processing for continuous on-machine inspection. Its processor-throughput requirement is derived from machine operating conditions and the camera field of view, establishing an engineering basis for hardware selection. Detection outputs are coupled with local machine stop control to interrupt defect propagation.
 
-The lightweight detector, \model, uses MCE to associate spatially separated responses along horizontal and vertical elongated defects and GIU to adapt feature reconstruction to different defect shapes and scales. Component ablations support the complementary contributions of these designs, with their combination achieving the highest Col and Hole AP@50:95 among the four variants. On the production-line test set, \model achieves 97.2\% mAP@50 and 65.5\% mAP@50:95, improving over YOLOv8n by 6.7 and 7.1 percentage points with only marginal increases in parameters and FLOPs. INT8 deployment retains 96.7\% mAP@50 and 64.0\% mAP@50:95 on the RK3566, with a model-inference throughput of 23 FPS.
+The lightweight detector, \model, uses MCE to associate spatially separated responses along horizontal and vertical elongated defects and GIU to adapt feature reconstruction to different defect shapes and scales. Component ablations support the complementary contributions of these designs, with their combination achieving the highest Col and Hole AP@50:95 among the four variants. On the production-line test set, \model achieves 97.2\% mAP@50 and 65.5\% mAP@50:95, improving over YOLOv8n by 6.7 and 7.1 percentage points with only marginal increases in parameters and FLOPs. On BDFD9 v3, a separately trained \model reaches 90.9\% mAP@50 and 45.7\% mAP@50:95. The INT8 production-line model retains 96.7\% mAP@50 and 64.0\% mAP@50:95 on the RK3566, with a model-inference throughput of 23 FPS.
 
 Overall, the detection accuracy, compact model complexity, and on-device inference results indicate that the proposed system is suitable for scalable real-time defect detection on circular knitting machines in the textile industry. By integrating image acquisition, morphology-aware detection, and local machine stop control, the system offers a practical approach to intervening during knitting and limiting defect propagation at its source.
 
