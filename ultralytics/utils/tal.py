@@ -175,7 +175,7 @@ class TaskAlignedAssigner(nn.Module):
 
         return target_labels, target_bboxes, target_scores, fg_mask.bool(), target_gt_idx
 
-    def get_pos_mask(self, pd_scores, pd_bboxes, gt_labels, gt_bboxes, anc_points, mask_gt):
+    def get_pos_mask(self, pd_scores, pd_bboxes, gt_labels, gt_bboxes, anc_points, mask_gt, **candidate_args):
         """Get positive mask for each ground truth box.
 
         Args:
@@ -191,7 +191,7 @@ class TaskAlignedAssigner(nn.Module):
             align_metric (torch.Tensor): Alignment metric with shape (bs, max_num_obj, h*w).
             overlaps (torch.Tensor): Overlaps between predicted vs ground truth boxes with shape (bs, max_num_obj, h*w).
         """
-        mask_in_gts = self.select_candidates_in_gts(anc_points, gt_bboxes, mask_gt)
+        mask_in_gts = self.select_candidates_in_gts(anc_points, gt_bboxes, mask_gt, **candidate_args)
         # Get anchor_align metric, (b, max_num_obj, h*w)
         align_metric, overlaps = self.get_box_metrics(pd_scores, pd_bboxes, gt_labels, gt_bboxes, mask_in_gts * mask_gt)
         # Get topk_metric mask, (b, max_num_obj, h*w)
@@ -378,6 +378,42 @@ class TaskAlignedAssigner(nn.Module):
         # Find each grid serve which gt(index)
         target_gt_idx = mask_pos.argmax(-2)  # (b, h*w)
         return target_gt_idx, fg_mask, mask_pos
+
+
+class FullLengthTaskAlignedAssigner(TaskAlignedAssigner):
+    """Favor central anchors whose regression range covers both ends of an elongated box."""
+
+    def __init__(self, *args, reg_max: int, **kwargs):
+        super().__init__(*args, **kwargs)
+        if reg_max < 2:
+            raise ValueError("Full-length assignment requires DFL.")
+        self.max_distance = reg_max - 1 - 0.01
+
+    def select_candidates_in_gts(self, xy_centers, gt_bboxes, mask_gt, eps=1e-9, *, anchor_strides):
+        """Apply the native candidate mask and prefer central anchors that can reach both long-axis ends."""
+        candidates = super().select_candidates_in_gts(xy_centers, gt_bboxes, mask_gt, eps)
+        sizes = gt_bboxes[..., 2:] - gt_bboxes[..., :2]
+        shorter, longer = sizes.amin(dim=-1), sizes.amax(dim=-1)
+        elongated = (shorter > 0) & (longer >= 4 * shorter) & (longer >= 4 * min(self.stride))
+        rows = (elongated & mask_gt.squeeze(-1).bool()).nonzero(as_tuple=True)
+        if rows[0].numel() == 0:
+            return candidates
+
+        boxes = gt_bboxes[rows]
+        centers = 0.5 * (boxes[:, :2] + boxes[:, 2:])
+        offsets = (xy_centers[None] - centers[:, None]).abs()
+        horizontal = sizes[rows][:, :1] >= sizes[rows][:, 1:]
+        long_offset = torch.where(horizontal, offsets[..., 0], offsets[..., 1])
+        length = longer[rows][:, None]
+        reach = self.max_distance * anchor_strides.to(boxes.dtype).reshape(1, -1)
+
+        original = candidates[rows]
+        full_length = original & (long_offset + 0.5 * length <= reach)
+        central = full_length & (long_offset <= 0.25 * length)
+        preferred = torch.where(central.any(dim=-1, keepdim=True), central, full_length)
+        # Keep the native candidates when the discretized grid has no full-length candidate.
+        candidates[rows] = torch.where(full_length.any(dim=-1, keepdim=True), preferred, original)
+        return candidates
 
 
 class LongAxisTaskAlignedAssigner(TaskAlignedAssigner):

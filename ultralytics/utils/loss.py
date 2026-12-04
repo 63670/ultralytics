@@ -13,6 +13,7 @@ from torch import nn
 from ultralytics.utils.metrics import CITYSCAPES_WEIGHT, OKS_SIGMA, RLE_WEIGHT
 from ultralytics.utils.ops import crop_mask, xywh2xyxy, xyxy2xywh
 from ultralytics.utils.tal import (
+    FullLengthTaskAlignedAssigner,
     LongAxisTaskAlignedAssigner,
     RotatedTaskAlignedAssigner,
     TaskAlignedAssigner,
@@ -371,7 +372,10 @@ class v8DetectionLoss:
         assignment_args = dict(
             topk=tal_topk, num_classes=self.nc, alpha=0.5, beta=6.0, stride=self.stride.tolist(), topk2=tal_topk2
         )
-        if (getattr(model, "yaml", None) or {}).get("long_axis_assignment", False):
+        model_cfg = getattr(model, "yaml", None) or {}
+        if model_cfg.get("full_length_assignment", False):
+            self.assigner = FullLengthTaskAlignedAssigner(**assignment_args, reg_max=self.reg_max)
+        elif model_cfg.get("long_axis_assignment", False):
             self.assigner = LongAxisTaskAlignedAssigner(**assignment_args, reg_max=self.reg_max)
         else:
             self.assigner = TaskAlignedAssigner(**assignment_args)
@@ -430,7 +434,7 @@ class v8DetectionLoss:
         pred_bboxes = self.bbox_decode(anchor_points, pred_distri)  # xyxy, (b, h*w, 4)
 
         candidate_args = {}
-        if isinstance(self.assigner, LongAxisTaskAlignedAssigner):
+        if isinstance(self.assigner, (FullLengthTaskAlignedAssigner, LongAxisTaskAlignedAssigner)):
             candidate_args["anchor_strides"] = stride_tensor
         _, target_bboxes, target_scores, fg_mask, target_gt_idx = self.assigner(
             pred_scores.detach().sigmoid(),
