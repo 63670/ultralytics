@@ -39,6 +39,7 @@ __all__ = (
     "C2fCIB",
     "C2fCoarseContext",
     "C2fContextGain",
+    "C2fDirectionalContrast",
     "C2fDirectionalContext",
     "C2fPooledContext",
     "C2fStateContext",
@@ -502,6 +503,50 @@ class C2fDirectionalContext(C2f):
     def forward_split(self, x: torch.Tensor) -> torch.Tensor:
         """Retain directional context when exporting with explicit channel splits."""
         return self._add_context(super().forward_split(x))
+
+
+class C2fDirectionalContrast(C2f):
+    """Compare long horizontal and vertical traces with their immediate transverse surroundings."""
+
+    def __init__(
+        self, c1: int, c2: int, n: int = 1, shortcut: bool = False, direction_channels: int = 4, step: int = 4
+    ):
+        super().__init__(c1, c2, n, shortcut)
+        if direction_channels < 1 or step < 1:
+            raise ValueError("direction_channels and step must be positive.")
+        channels = direction_channels
+        self.reduce = nn.Conv2d(c2, 2 * channels, 1, bias=False)
+        self.horizontal = nn.Sequential(
+            nn.AvgPool2d((1, step)),
+            nn.Conv2d(channels, channels, (3, 7), padding=(1, 6), dilation=(1, 2), groups=channels, bias=False),
+        )
+        self.vertical = nn.Sequential(
+            nn.AvgPool2d((step, 1)),
+            nn.Conv2d(channels, channels, (7, 3), padding=(6, 1), dilation=(2, 1), groups=channels, bias=False),
+        )
+        # Initialize each filter as the center strip minus the mean of its two flanks.
+        with torch.no_grad():
+            self.horizontal[1].weight.fill_(-1.0 / 14.0)
+            self.horizontal[1].weight[:, :, 1, :].fill_(1.0 / 7.0)
+            self.vertical[1].weight.fill_(-1.0 / 14.0)
+            self.vertical[1].weight[:, :, :, 1].fill_(1.0 / 7.0)
+        self.project = nn.Conv2d(2 * channels, c2, 1, bias=False)
+        nn.init.zeros_(self.project.weight)
+
+    def _add_contrast(self, x: torch.Tensor) -> torch.Tensor:
+        """Add directional center-surround features to the pretrained C2f output."""
+        horizontal, vertical = self.reduce(x).chunk(2, dim=1)
+        horizontal = F.interpolate(self.horizontal(horizontal), size=x.shape[-2:], mode="nearest")
+        vertical = F.interpolate(self.vertical(vertical), size=x.shape[-2:], mode="nearest")
+        return x + self.project(torch.cat((horizontal, vertical), dim=1))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply directional contrast after the native C2f computation."""
+        return self._add_contrast(super().forward(x))
+
+    def forward_split(self, x: torch.Tensor) -> torch.Tensor:
+        """Retain directional contrast when exporting with explicit channel splits."""
+        return self._add_contrast(super().forward_split(x))
 
 
 class C2fPooledContext(C2f):
