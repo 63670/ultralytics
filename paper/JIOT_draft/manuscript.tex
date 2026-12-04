@@ -247,34 +247,6 @@ We use the published test split and the COCO bounding-box protocol over all obje
 \textit{Efficiency.}
 For the self-collected comparison, we report parameters, FLOPs, and model-forward FPS at $640\times640$. The FPS benchmark uses an RTX 3090, FP32, and batch size 1.
 
-\subsection{Evaluation Metrics}
-\label{sec:evaluation-metrics}
-A prediction is matched to a ground-truth box using intersection over union (IoU). For a class $c$ at IoU threshold~$t$, precision $P_c$ and recall $R_c$ depend on the counts of true positives (TP), false positives (FP), and false negatives (FN).
-\begin{equation}
-P_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FP}_c},
-\label{eq:precision}
-\end{equation}
-\begin{equation}
-R_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FN}_c}.
-\label{eq:recall}
-\end{equation}
-\noindent Average precision $\mathrm{AP}_c(t)$ summarizes the precision--recall curve over the detection scores, and $\mathrm{mAP}(t)$ averages the per-class AP values. In continuous form,
-\begin{equation}
-\mathrm{AP}_c(t) = \int_0^1 P_c(r;t)\,\mathrm{d}r,
-\label{eq:average-precision}
-\end{equation}
-\begin{equation}
-\mathrm{mAP}(t) = \frac{1}{C}\sum_{c=1}^{C}\mathrm{AP}_c(t).
-\label{eq:metrics}
-\end{equation}
-Here $P_c(r;t)$ is the interpolated precision at recall $r$, and $C$ is the number of classes in the evaluated dataset. We report mAP@50 at IoU~0.50 and mAP@50:95 as the mean over IoU thresholds from 0.50 to 0.95 in steps of 0.05.
-
-\subsection{Results on the Self-Collected Dataset}
-\label{sec:comparison}
-On the self-collected test set, SAMP-YOLO reaches 96.8\% mAP@50 and 66.8\% mAP@50:95 (Table~\ref{tab:comparison}). Relative to YOLOv8n, the gains are 6.3 and 8.4 percentage points. Precision increases from 89.4\% to 91.0\% and recall from 81.1\% to 97.7\%.
-
-At IoU 0.50, SAMP-YOLO ties Deformable DETR-R50 at 96.8\%. Across the ten IoU thresholds, RT-DETR-R18 leads at 67.7\%, 0.9 points above SAMP-YOLO. SAMP-YOLO uses 3.02~M parameters against 20.09~M for RT-DETR-R18 and runs at 454 versus 146 FPS. YOLOv8n achieves the highest throughput in the GPU forward benchmark.
-
 \begin{table*}[!t]
 \caption{Detector comparison on the self-collected test set. Bold and underlined entries denote the best and second-best values of parameters, FLOPs, and accuracy; FPS is the forward throughput of the detector.}
 \label{tab:comparison}
@@ -304,9 +276,43 @@ SAMP-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \under
 \renewcommand{\arraystretch}{1.0}
 \end{table*}
 
+\subsection{Evaluation Metrics}
+\label{sec:evaluation-metrics}
+A prediction is matched to a ground-truth box using intersection over union (IoU). For a class $c$ at IoU threshold~$t$, precision $P_c$ and recall $R_c$ depend on the counts of true positives (TP), false positives (FP), and false negatives (FN).
+\begin{equation}
+P_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FP}_c},
+\label{eq:precision}
+\end{equation}
+\begin{equation}
+R_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FN}_c}.
+\label{eq:recall}
+\end{equation}
+\noindent Average precision $\mathrm{AP}_c(t)$ summarizes the precision--recall curve over the detection scores, and $\mathrm{mAP}(t)$ averages the per-class AP values. In continuous form,
+\begin{equation}
+\mathrm{AP}_c(t) = \int_0^1 P_c(r;t)\,\mathrm{d}r,
+\label{eq:average-precision}
+\end{equation}
+\begin{equation}
+\mathrm{mAP}(t) = \frac{1}{C}\sum_{c=1}^{C}\mathrm{AP}_c(t).
+\label{eq:metrics}
+\end{equation}
+Here $P_c(r;t)$ is the interpolated precision at recall $r$, and $C$ is the number of classes in the evaluated dataset. We report mAP@50 at IoU~0.50 and mAP@50:95 as the mean over IoU thresholds from 0.50 to 0.95 in steps of 0.05.
+
+\subsection{Results on the Self-Collected Dataset}
+\label{sec:comparison}
+Table~\ref{tab:comparison} compares SAMP-YOLO with compact YOLO detectors, DETR variants, and Faster R-CNN on the self-collected test set. Relative to YOLOv8n, SAMP-YOLO improves mAP@50 from 90.5\% to 96.8\% and mAP@50:95 from 58.4\% to 66.8\%, gains of 6.3 and 8.4 percentage points, respectively. The gain across the ten IoU thresholds shows that the improvement extends to stricter box matching. At the reported operating points, precision rises from 89.4\% to 91.0\% and recall from 81.1\% to 97.7\%. The class results in Table~\ref{tab:ablation} show that the largest gain in AP@50:95 over YOLOv8n occurs for vertical defects, which improve from 52.7\% to 71.4\%. The corresponding gains for horizontal defects and holes are 2.1 and 4.6 percentage points.
+
+Among the compact YOLO baselines, YOLO11n achieves the highest mAP@50 and mAP@50:95 at 93.3\% and 60.8\%, respectively. SAMP-YOLO exceeds it by 3.5 and 6.0 percentage points. SAMP-YOLO and Deformable DETR-R50 share the highest mAP@50 of 96.8\%. Under mAP@50:95, SAMP-YOLO exceeds Deformable DETR-R50 and Faster R-CNN-R50 by 2.5 and 2.1 points, respectively. RT-DETR-R18 leads this metric at 67.7\%, with a 0.9-point margin over SAMP-YOLO.
+
+Relative to YOLOv8n, the parameter count increases from 3.01~M to 3.02~M and FLOPs from 8.1 to 8.2~G. SAMP-YOLO runs at 454 FPS, and YOLOv8n remains the fastest detector in the RTX~3090 forward benchmark. Relative to RT-DETR-R18, SAMP-YOLO uses approximately 15\% of the parameters and 14\% of the FLOPs, and achieves 3.1 times the throughput (454 versus 146 FPS).
+
 \subsection{Results on BDFD9\_v3}
 \label{sec:bdfd9}
-On BDFD9\_v3, SAMP-YOLO achieves 89.03\% mAP@50 and 46.73\% mAP@50:95, exceeding YOLOv8n by 3.62 and 2.37 percentage points, respectively (Table~\ref{tab:bdfd-overall}). It ranks second in mAP@50:95, 1.54 percentage points behind RT-DETRv2-R18vd.
+Table~\ref{tab:bdfd-overall} compares detector accuracy on the nine defect classes of BDFD9\_v3. SAMP-YOLO improves on YOLOv8n from 85.41\% to 89.03\% mAP@50 and from 44.36\% to 46.73\% mAP@50:95. The gains are 3.62 and 2.37 percentage points, respectively. At the respective macro-F1 operating points, macro recall increases by 5.68 points, from 81.38\% to 87.06\%, and macro precision decreases by 2.23 points, from 91.24\% to 89.01\%.
+
+YOLO26n leads the YOLO baselines with 86.39\% mAP@50 and 45.82\% mAP@50:95. SAMP-YOLO exceeds it by 2.64 and 0.91 percentage points on the two metrics. Among the larger detectors, Deformable DETR-R50 and DETR-R50 score 89.50\% and 89.13\% at IoU~0.50. SAMP-YOLO is within half a point of both at this threshold and leads them by 0.37 and 1.45 points, respectively, in mAP@50:95. RT-DETRv2-R18vd leads mAP@50:95 at 48.27\%, 1.54 points above the second-ranked SAMP-YOLO.
+
+With separate training on each dataset, SAMP-YOLO achieves the highest mAP@50:95 among the YOLO detectors on the self-collected knitting images and on BDFD9\_v3, which includes both knitted and woven fabrics.
 
 \begin{table*}[!t]
 \caption{Overall detector results on BDFD9\_v3. Bold marks the best value in each metric column.}
