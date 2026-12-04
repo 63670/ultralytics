@@ -264,11 +264,14 @@ SAMP-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \under
 \renewcommand{\arraystretch}{1.0}
 \end{table*}
 
-\textit{Training and checkpoint selection.}
-SAMP-YOLO is trained in Ultralytics 8.4.140 on an RTX 3090 using $640\times640$ images and compatible weights from the pretrained \texttt{yolov8n.pt} checkpoint. The training recipe uses batch size 16, a maximum of 300 epochs, early-stopping patience of 80 epochs, and automatic optimizer selection. We evaluate the checkpoint with the highest validation mAP@50:95 from seed~6. The other Ultralytics detectors use the corresponding pretrained model weights. RT-DETR-R18 uses the RT-DETRv2 training and evaluation pipeline with a COCO-pretrained R18 checkpoint and batch size 2. The MMDetection baselines use the corresponding COCO-pretrained weights, batch size 2, and a 300-epoch schedule, with checkpoints selected by validation COCO box mAP. The COCO-format test is run with framework-specific preprocessing. RT-DETRv2 uses $640\times640$ at evaluation. The MMDetection configurations retain aspect-ratio-preserving resize to fit within $1333\times800$. All detectors are evaluated on the same 81 test images from the self-collected dataset.
+\textit{Training.}
+We train SAMP-YOLO in Ultralytics 8.4.140 on an RTX 3090, starting from pretrained YOLOv8n weights. Training uses $640\times640$ inputs, batch size 16, up to 300 epochs, a patience of 80 epochs, and automatic optimizer selection. We test the seed-6 checkpoint with the highest validation mAP@50:95. The YOLO baselines use their corresponding pretrained weights. RT-DETR-R18 and the MMDetection baselines use COCO-pretrained weights, batch size 2, and a 300-epoch schedule. For MMDetection, we select checkpoints by validation COCO box mAP.
 
-\textit{Model complexity.}
-Parameter and FLOP counts refer to the detector with a $640\times640$ input. We measure model-forward throughput (FPS) on an RTX 3090 with FP32 precision, batch size 1, and $640\times640$ inputs.
+\textit{Testing.}
+We test all detectors on the 81 self-collected test images. YOLO and RT-DETR-R18 use $640\times640$ inputs. MMDetection preserves aspect ratio when resizing to fit $1333\times800$. The Ultralytics validator uses a confidence threshold of 0.001, an NMS IoU threshold of 0.70, and up to 16 detections per image.
+
+\textit{Efficiency.}
+We report parameters, FLOPs, and forward FPS at $640\times640$. The FPS benchmark uses an RTX 3090, FP32, and batch size 1.
 
 \subsection{Evaluation Metrics}
 \label{sec:evaluation-metrics}
@@ -287,10 +290,10 @@ R_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FN}_c}.
 \label{eq:average-precision}
 \end{equation}
 \begin{equation}
-\mathrm{mAP}(t) = \frac{1}{3}\sum_{c=1}^{3}\mathrm{AP}_c(t).
+\mathrm{mAP}(t) = \frac{1}{C}\sum_{c=1}^{C}\mathrm{AP}_c(t).
 \label{eq:metrics}
 \end{equation}
-Here $P_c(r;t)$ is the interpolated precision at recall $r$. We report mAP@50 at IoU~0.50 and mAP@50:95 as the mean over IoU thresholds from 0.50 to 0.95 in steps of 0.05. In the Ultralytics validator, the evaluation recipe retains candidate detections from confidence 0.001, uses an NMS IoU threshold of 0.70, and limits detections to 16 per image. Reported P and R are class averages at IoU~0.50 at the score operating point that maximizes smoothed class-mean F1. For RT-DETRv2 and MMDetection, we report P and R from the corresponding baseline evaluations.
+Here $P_c(r;t)$ is the interpolated precision at recall $r$, and $C$ is the number of classes in the evaluated dataset. We report mAP@50 at IoU~0.50 and mAP@50:95 as the mean over IoU thresholds from 0.50 to 0.95 in steps of 0.05. Reported P and R are class averages at IoU~0.50 at the score operating point that maximizes smoothed class-mean F1. For RT-DETRv2 and MMDetection, we report P and R from the corresponding baseline evaluations.
 
 \subsection{Comparison With Other Detectors}
 \label{sec:comparison}
