@@ -38,6 +38,7 @@ __all__ = (
     "C2fAttn",
     "C2fCIB",
     "C2fCoarseContext",
+    "C2fContextGain",
     "C2fPooledContext",
     "C2fStateContext",
     "C2fRibbonAttention",
@@ -429,6 +430,36 @@ class C2fCoarseContext(C2f):
     def forward_split(self, x: torch.Tensor) -> torch.Tensor:
         """Retain context mixing when exporting C2f with explicit splits."""
         return self._add_context(super().forward_split(x))
+
+
+class C2fContextGain(C2f):
+    """Modulate pretrained C2f features using the excess of wide over local context."""
+
+    def __init__(self, c1: int, c2: int, n: int = 1, shortcut: bool = False, pool_size: int = 4):
+        super().__init__(c1, c2, n, shortcut)
+        if pool_size < 1:
+            raise ValueError("pool_size must be positive.")
+        self.pool = nn.MaxPool2d(pool_size, stride=pool_size)
+        self.local_support = nn.AvgPool2d(3, stride=1, padding=1, count_include_pad=False)
+        self.expand_support = nn.MaxPool2d(5, stride=1, padding=2)
+        self.gain = nn.Parameter(torch.zeros(1, c2, 1, 1))
+
+    def _modulate(self, x: torch.Tensor) -> torch.Tensor:
+        """Use distant support to reweight the original per-position activations."""
+        local = self.local_support(self.pool(x))
+        wide = local
+        for _ in range(3):
+            wide = self.expand_support(wide)
+        correction = F.interpolate(self.gain * (wide - local), size=x.shape[-2:], mode="nearest")
+        return x + x * correction
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply context gain after the native C2f computation."""
+        return self._modulate(super().forward(x))
+
+    def forward_split(self, x: torch.Tensor) -> torch.Tensor:
+        """Preserve context gain when exporting with explicit channel splits."""
+        return self._modulate(super().forward_split(x))
 
 
 class C2fPooledContext(C2f):
