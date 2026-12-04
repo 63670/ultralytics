@@ -37,6 +37,7 @@ __all__ = (
     "C2f",
     "C2fAttn",
     "C2fCIB",
+    "C2fCoarseContext",
     "C2fPooledContext",
     "C2fStateContext",
     "C2fRibbonAttention",
@@ -398,6 +399,36 @@ class C2f(nn.Module):
         y = [y[0], y[1]]
         y.extend(m(y[-1]) for m in self.m)
         return self.cv2(torch.cat(y, 1))
+
+
+class C2fCoarseContext(C2f):
+    """Propagate spatial context with dilated depthwise convolutions on a pooled feature map."""
+
+    def __init__(
+        self, c1: int, c2: int, n: int = 1, shortcut: bool = False, context_channels: int = 8, pool_size: int = 4
+    ):
+        super().__init__(c1, c2, n, shortcut)
+        if context_channels < 1 or pool_size < 1:
+            raise ValueError("context_channels and pool_size must be positive.")
+        self.reduce = nn.Conv2d(c2, context_channels, 1, bias=False)
+        self.pool = nn.MaxPool2d(pool_size, stride=pool_size)
+        self.mix = nn.Sequential(*(DWConv(context_channels, context_channels, k=3, d=rate) for rate in (1, 2, 4)))
+        self.project = nn.Conv2d(context_channels, c2, 1, bias=False)
+        nn.init.zeros_(self.project.weight)
+
+    def _add_context(self, x: torch.Tensor) -> torch.Tensor:
+        """Add coarse context at the resolution of the original C2f output."""
+        context = self.mix(self.pool(self.reduce(x)))
+        context = F.interpolate(context, size=x.shape[-2:], mode="nearest")
+        return x + self.project(context)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Add a convolutional context residual to the standard C2f output."""
+        return self._add_context(super().forward(x))
+
+    def forward_split(self, x: torch.Tensor) -> torch.Tensor:
+        """Retain context mixing when exporting C2f with explicit splits."""
+        return self._add_context(super().forward_split(x))
 
 
 class C2fPooledContext(C2f):
