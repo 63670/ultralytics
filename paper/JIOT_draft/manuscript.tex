@@ -235,6 +235,46 @@ Total & 403 & 468 & 258 & 100 & 110 \\
 
 \subsection{Experimental Protocol}
 \label{sec:implementation}
+\textit{Training.}
+We train each detector separately on the training split of each dataset. On the self-collected dataset, we train SAMP-YOLO in Ultralytics 8.4.140 on an RTX 3090, starting from pretrained YOLOv8n weights. Training uses $640\times640$ inputs, batch size 16, up to 300 epochs, early-stopping patience of 80 epochs, and automatic optimizer selection. We test the seed-6 checkpoint with the highest validation mAP@50:95. The YOLO baselines use their corresponding pretrained weights. RT-DETR-R18 and the MMDetection baselines use COCO-pretrained weights, batch size 2, and a 300-epoch schedule. We select the MMDetection checkpoints by validation COCO box mAP.
+
+\textit{Self-collected test set.}
+All detectors are evaluated on the same 81 images. YOLO and RT-DETR-R18 use $640\times640$ inputs. MMDetection resizes images to fit $1333\times800$ while preserving aspect ratio. The Ultralytics validator uses a confidence threshold of 0.001, an NMS IoU threshold of 0.70, and up to 16 detections per image. It reports class-average precision and recall at IoU~0.50 using the confidence that maximizes smoothed class-mean F1. For RT-DETRv2 and MMDetection, we use precision and recall from the corresponding baseline evaluations.
+
+\textit{BDFD9\_v3 test set.}
+We use the published test split and the COCO bounding-box protocol over all object sizes with a maximum of 100 detections per image per category. Precision and recall are macro-averaged across classes at IoU~0.50, using the confidence threshold that maximizes macro F1 for each detector.
+
+\textit{Efficiency.}
+For the self-collected comparison, we report parameters, FLOPs, and model-forward FPS at $640\times640$. The FPS benchmark uses an RTX 3090, FP32, and batch size 1.
+
+\subsection{Evaluation Metrics}
+\label{sec:evaluation-metrics}
+A prediction is matched to a ground-truth box using intersection over union (IoU). For a class $c$ at IoU threshold~$t$, precision $P_c$ and recall $R_c$ depend on the counts of true positives (TP), false positives (FP), and false negatives (FN).
+\begin{equation}
+P_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FP}_c},
+\label{eq:precision}
+\end{equation}
+\begin{equation}
+R_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FN}_c}.
+\label{eq:recall}
+\end{equation}
+\noindent Average precision $\mathrm{AP}_c(t)$ summarizes the precision--recall curve over the detection scores, and $\mathrm{mAP}(t)$ averages the per-class AP values. In continuous form,
+\begin{equation}
+\mathrm{AP}_c(t) = \int_0^1 P_c(r;t)\,\mathrm{d}r,
+\label{eq:average-precision}
+\end{equation}
+\begin{equation}
+\mathrm{mAP}(t) = \frac{1}{C}\sum_{c=1}^{C}\mathrm{AP}_c(t).
+\label{eq:metrics}
+\end{equation}
+Here $P_c(r;t)$ is the interpolated precision at recall $r$, and $C$ is the number of classes in the evaluated dataset. We report mAP@50 at IoU~0.50 and mAP@50:95 as the mean over IoU thresholds from 0.50 to 0.95 in steps of 0.05.
+
+\subsection{Results on the Self-Collected Dataset}
+\label{sec:comparison}
+On the self-collected test set, SAMP-YOLO reaches 96.8\% mAP@50 and 66.8\% mAP@50:95 (Table~\ref{tab:comparison}). Relative to YOLOv8n, the gains are 6.3 and 8.4 percentage points. Precision increases from 89.4\% to 91.0\% and recall from 81.1\% to 97.7\%.
+
+At IoU 0.50, SAMP-YOLO ties Deformable DETR-R50 at 96.8\%. Across the ten IoU thresholds, RT-DETR-R18 leads at 67.7\%, 0.9 points above SAMP-YOLO. SAMP-YOLO uses 3.02~M parameters against 20.09~M for RT-DETR-R18 and runs at 454 versus 146 FPS. YOLOv8n achieves the highest throughput in the GPU forward benchmark.
+
 \begin{table*}[!t]
 \caption{Detector comparison on the self-collected test set. Bold and underlined entries denote the best and second-best values of parameters, FLOPs, and accuracy; FPS is the forward throughput of the detector.}
 \label{tab:comparison}
@@ -264,48 +304,9 @@ SAMP-YOLO (ours) & 3.02 & 8.2 & 91.0 & \underline{97.7} & \textbf{96.8} & \under
 \renewcommand{\arraystretch}{1.0}
 \end{table*}
 
-\textit{Training.}
-We train SAMP-YOLO in Ultralytics 8.4.140 on an RTX 3090, starting from pretrained YOLOv8n weights. Training uses $640\times640$ inputs, batch size 16, up to 300 epochs, a patience of 80 epochs, and automatic optimizer selection. We test the seed-6 checkpoint with the highest validation mAP@50:95. The YOLO baselines use their corresponding pretrained weights. RT-DETR-R18 and the MMDetection baselines use COCO-pretrained weights, batch size 2, and a 300-epoch schedule. For MMDetection, we select checkpoints by validation COCO box mAP.
-
-\textit{Testing.}
-We test all detectors on the 81 self-collected test images. YOLO and RT-DETR-R18 use $640\times640$ inputs. MMDetection preserves aspect ratio when resizing to fit $1333\times800$. The Ultralytics validator uses a confidence threshold of 0.001, an NMS IoU threshold of 0.70, and up to 16 detections per image.
-
-\textit{Efficiency.}
-We report parameters, FLOPs, and forward FPS at $640\times640$. The FPS benchmark uses an RTX 3090, FP32, and batch size 1.
-
-\subsection{Evaluation Metrics}
-\label{sec:evaluation-metrics}
-A prediction is matched to a ground-truth box using intersection over union (IoU). For a class $c$ at IoU threshold~$t$, precision $P_c$ and recall $R_c$ depend on the counts of true positives (TP), false positives (FP), and false negatives (FN).
-\begin{equation}
-P_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FP}_c},
-\label{eq:precision}
-\end{equation}
-\begin{equation}
-R_c = \frac{\mathrm{TP}_c}{\mathrm{TP}_c+\mathrm{FN}_c}.
-\label{eq:recall}
-\end{equation}
-\noindent Average precision $\mathrm{AP}_c(t)$ summarizes the precision--recall curve over the detection scores, and $\mathrm{mAP}(t)$ averages the per-class AP values. In continuous form,
-\begin{equation}
-\mathrm{AP}_c(t) = \int_0^1 P_c(r;t)\,\mathrm{d}r,
-\label{eq:average-precision}
-\end{equation}
-\begin{equation}
-\mathrm{mAP}(t) = \frac{1}{C}\sum_{c=1}^{C}\mathrm{AP}_c(t).
-\label{eq:metrics}
-\end{equation}
-Here $P_c(r;t)$ is the interpolated precision at recall $r$, and $C$ is the number of classes in the evaluated dataset. We report mAP@50 at IoU~0.50 and mAP@50:95 as the mean over IoU thresholds from 0.50 to 0.95 in steps of 0.05. Reported P and R are class averages at IoU~0.50 at the score operating point that maximizes smoothed class-mean F1. For RT-DETRv2 and MMDetection, we report P and R from the corresponding baseline evaluations.
-
-\subsection{Comparison With Other Detectors}
-\label{sec:comparison}
-On the self-collected test set, SAMP-YOLO reaches 96.8\% mAP@50 and 66.8\% mAP@50:95 (Table~\ref{tab:comparison}). Relative to YOLOv8n, the gains are 6.3 and 8.4 percentage points. Under the same Ultralytics reporting rule, precision increases from 89.4\% to 91.0\% and recall from 81.1\% to 97.7\%.
-
-At IoU 0.50, SAMP-YOLO ties Deformable DETR-R50 at 96.8\%. Across the ten IoU thresholds, RT-DETR-R18 leads at 67.7\%, 0.9 points above SAMP-YOLO. SAMP-YOLO uses 3.02~M parameters against 20.09~M for RT-DETR-R18 and runs at 454 versus 146 FPS. YOLOv8n achieves the highest throughput in the same GPU forward benchmark.
-
-\subsection{Generalization Evaluation on BDFD9\_v3}
+\subsection{Results on BDFD9\_v3}
 \label{sec:bdfd9}
-We train each detector on BDFD9\_v3 and evaluate it on the published test split.
-
-Table~\ref{tab:bdfd-overall} reports mAP@50 and mAP@50:95 under the COCO protocol with all object sizes and at most 100 detections per image for each category. Precision and recall are macro-averaged across the nine classes at IoU~0.50, using the confidence threshold that maximizes macro F1 for each model.
+On BDFD9\_v3, SAMP-YOLO achieves 89.03\% mAP@50 and 46.73\% mAP@50:95, exceeding YOLOv8n by 3.62 and 2.37 percentage points, respectively (Table~\ref{tab:bdfd-overall}). It ranks second in mAP@50:95, 1.54 percentage points behind RT-DETRv2-R18vd.
 
 \begin{table*}[!t]
 \caption{Overall detector results on BDFD9\_v3. Bold marks the best value in each metric column.}
@@ -334,8 +335,6 @@ SAMP-YOLO (ours) & 89.01 & 87.06 & 89.03 & 46.73 \\
 \end{tabular*}
 \end{table*}
 
-On BDFD9\_v3, SAMP-YOLO achieves 89.03\% mAP@50 and 46.73\% mAP@50:95, exceeding YOLOv8n by 3.62 and 2.37 percentage points, respectively (Table~\ref{tab:bdfd-overall}). It ranks second in mAP@50:95, 1.54 percentage points behind RT-DETRv2-R18vd.
-
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=0.94\textwidth,height=0.82\textheight,keepaspectratio]{compare.png}
@@ -343,7 +342,7 @@ On BDFD9\_v3, SAMP-YOLO achieves 89.03\% mAP@50 and 46.73\% mAP@50:95, exceeding
 \label{fig:detection-comparison}
 \end{figure*}
 
-\subsection{Ablation Study}
+\subsection{Ablation Study on the Self-Collected Dataset}
 \label{sec:ablation}
 Table~\ref{tab:ablation} compares four configurations on the self-collected test set. We report one training run per configuration, with seeds 14 for YOLOv8n, 6 for ISA alone, 4 for MPU alone, and 6 for SAMP-YOLO. Across these runs, mAP@50:95 increases from 58.4\% for the baseline to 64.1\% with ISA alone and 62.5\% with MPU alone. The full configuration gives the highest overall mAP@50 and mAP@50:95.
 
