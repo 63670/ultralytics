@@ -312,6 +312,8 @@ Table~\ref{tab:bdfd-overall} compares detector accuracy on the nine defect class
 
 YOLO26n leads the YOLO baselines with 86.39\% mAP@50 and 45.82\% mAP@50:95. SAMP-YOLO exceeds it by 2.64 and 0.91 percentage points on the two metrics. Among the larger detectors, Deformable DETR-R50 and DETR-R50 score 89.50\% and 89.13\% at IoU~0.50. SAMP-YOLO is within half a point of both at this threshold and leads them by 0.37 and 1.45 points, respectively, in mAP@50:95. RT-DETRv2-R18vd leads mAP@50:95 at 48.27\%, 1.54 points above the second-ranked SAMP-YOLO.
 
+Table~\ref{tab:bdfd-class} breaks down AP@50:95 by defect class. Relative to YOLOv8n, SAMP-YOLO shows its largest gain on Horizontal LineMark, rising from 39.05\% to 60.70\%. AP@50:95 also improves on Vertical LineMark from 31.34\% to 33.38\% and on Oil Spot from 66.57\% to 72.11\%. For Hole, AP@50:95 decreases from 30.99\% to 28.11\%.
+
 With separate training on each dataset, SAMP-YOLO achieves the highest mAP@50:95 among the YOLO detectors on the self-collected knitting images and on BDFD9\_v3, which includes both knitted and woven fabrics.
 
 \begin{table*}[!t]
@@ -337,6 +339,33 @@ Faster R-CNN-R50 & 89.79 & 86.68 & 88.59 & 40.20 \\
 YOLOv8n (baseline) & 91.24 & 81.38 & 85.41 & 44.36 \\
 \midrule
 SAMP-YOLO (ours) & 89.01 & 87.06 & 89.03 & 46.73 \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{table*}[!t]
+\caption{Per-class AP@50:95 (\%) on BDFD9\_v3. Bold marks the best reported value in each class. Rows marked $^{\dagger}$ use earlier class-level evaluations.}
+\label{tab:bdfd-class}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.03}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\toprule
+Model & DropStitch & Hole & \shortstack[r]{Horizontal\\LineMark} & Knot & Oil Spot & Setup & Slub & \shortstack[r]{Vertical\\LineMark} & Yarn Dust \\
+\midrule
+YOLOv9t$^{\dagger}$ & 54.74 & 26.29 & 46.08 & 25.26 & 72.83 & 58.51 & 47.04 & 29.93 & 34.06 \\
+YOLOv10n$^{\dagger}$ & \textbf{57.06} & 27.12 & 39.75 & 21.67 & 67.37 & 60.88 & 43.64 & 28.76 & 31.25 \\
+YOLO11n$^{\dagger}$ & 54.94 & 29.35 & 50.08 & 17.15 & 72.36 & 58.90 & 46.67 & 28.16 & 37.38 \\
+YOLO12n$^{\dagger}$ & 51.80 & 31.38 & 44.48 & 20.42 & 70.90 & 63.47 & 50.44 & \textbf{35.34} & 31.10 \\
+YOLO26n$^{\dagger}$ & 49.83 & 31.68 & 49.75 & 27.03 & 79.14 & 61.29 & 46.35 & 33.97 & 24.11 \\
+DETR-R50$^{\dagger}$ & 55.31 & 21.93 & 53.77 & 24.68 & 89.98 & 55.89 & \textbf{52.28} & 32.76 & 17.10 \\
+Deformable DETR-R50 & 54.23 & 29.79 & 58.49 & 22.00 & 88.29 & \textbf{65.19} & 48.82 & 24.26 & 26.18 \\
+Faster R-CNN-R50 & 47.67 & 31.48 & 35.29 & 18.83 & 73.27 & 57.26 & 40.87 & 28.47 & 28.62 \\
+RT-DETRv2-R18vd & 48.73 & \textbf{33.48} & \textbf{68.31} & 18.34 & \textbf{90.16} & 59.87 & 40.77 & 33.68 & \textbf{41.06} \\
+YOLOv8n (baseline) & 56.90 & 30.99 & 39.05 & \textbf{28.30} & 66.57 & 65.13 & 49.73 & 31.34 & 31.22 \\
+\midrule
+SAMP-YOLO (ours) & 54.03 & 28.11 & 60.70 & 26.95 & 72.11 & 60.87 & 49.45 & 33.38 & 35.00 \\
 \bottomrule
 \end{tabular*}
 \end{table*}
