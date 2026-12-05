@@ -4,7 +4,24 @@
 
 本稿采用 `../templates/bare_jrnl_new_sample4.tex` 的 `lettersize,journal` 文档选项，使用本目录的 `IEEEtran.cls` 和 `IEEEtran.bst`。
 
-当前检测器 **ISU-YOLO** 配置为 `ultralytics/cfg/models/v8/yolov8n-fabric-ribbon-cell-detail.yaml`。P3/P4 骨干的交错条带注意力（ISA）对应 `C2fRibbonAttention`，两处颈部的单元细节上采样（CDU）对应 `CellDetailUpsample`。
+## 当前 DCC+MPU 结果
+
+SAMP-YOLO 使用 `ultralytics/cfg/models/v8/yolov8n-fabric-directional-contrast-cell-detail.yaml`。本次结果为自采集测试集 81 张图、91 个实例。GPU COCO 结果使用同一测试划分的基线记录（JMS 稿件提交 `165147987`）。旧 GPU 基线帧率属于较早测速记录，现表单独在正文报告当前模型的 RTX 3090 前向帧率。
+
+| GPU 结果 | P (%) | R (%) | mAP@50 (%) | mAP@50:95 (%) | Macro F1 (%) | Confidence | 参数 | GFLOPs | FPS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SAMP-YOLO | 97.44 | 95.94 | 97.41 | 65.52 | 96.53 | 0.61655 | 3,013,585 | 8.123 | 495.38 |
+
+| RK3588 RKNN | P (%) | R (%) | mAP@50 (%) | mAP@50:95 (%) | Confidence | rknn_run (ms) | FPS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| YOLOv8n | 88.317 | 81.317 | 90.193 | 57.290 | 0.588589 | 21.259 | 47.038 |
+| SAMP-YOLO | 98.454 | 89.994 | 95.469 | 64.435 | 0.681682 | 25.572 | 39.106 |
+
+板端预热 10 次。日志中 row、col、hole 的预测框数量依次为 YOLOv8n 478/414/404、SAMP-YOLO 122/33/51。逐类 AP 和板端 P/R 见正文。以下章节为 ISA+MPU 参考版本的历史记录。
+
+## ISA+MPU 参考版本记录
+
+参考检测器 **ISU-YOLO** 配置为 `ultralytics/cfg/models/v8/yolov8n-fabric-ribbon-cell-detail.yaml`。P3/P4 骨干的交错条带注意力（ISA）对应 `C2fRibbonAttention`，两处颈部的单元细节上采样（CDU）对应 `CellDetailUpsample`。
 
 用户提供的结果对应 `runs/detect/jiot-ribbon-attention/cell-detail-upsample/6/weights/best.pt`。测试集共 81 张图、91 个实例，Precision 为 91.0%，Recall 为 97.7%，mAP50 为 96.8%，mAP50–95 为 66.8%。融合后参数量为 3,023,329，计算量为 8.2 GFLOPs，模型前向 454 FPS（RTX 3090、FP32、batch=1、640×640，不含前后处理）。对比表 `tab:comparison` 新增 FPS 列，基线速度沿用同一口径的实测值。
 
