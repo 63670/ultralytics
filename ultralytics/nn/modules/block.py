@@ -64,6 +64,7 @@ __all__ = (
     "MorphologyAdaptiveUpsample",
     "CellDetailUpsample",
     "PhaseAwareUpsample",
+    "QuadrantDifferenceUpsample",
     "C2fPSA",
     "C3Ghost",
     "C3k2",
@@ -1373,6 +1374,29 @@ class PhaseAwareUpsample(nn.Module):
         correction = F.interpolate(self.correction(x), scale_factor=self.scale_factor, mode="nearest")
         weight = F.pixel_shuffle(self.gate(self.phase(x)), self.scale_factor)
         return base + weight * correction
+
+
+class QuadrantDifferenceUpsample(nn.Module):
+    """Refine each quadrant of a nearest-neighbor 2x upsample with its coarse neighbors."""
+
+    def __init__(self, channels: int):
+        super().__init__()
+        self.channels = channels
+        self.edge_weight = nn.Parameter(torch.zeros(channels))
+        self.diagonal_weight = nn.Parameter(torch.zeros(channels))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply a depthwise transposed convolution with two learned coefficients per channel."""
+        edge, diagonal = self.edge_weight, self.diagonal_weight
+        center = 1 - 2 * edge - diagonal
+        outer_row = torch.stack((diagonal, edge, edge, diagonal), dim=1)
+        inner_row = torch.stack((edge, center, center, edge), dim=1)
+        kernel = torch.stack((outer_row, inner_row, inner_row, outer_row), dim=1).unsqueeze(1)
+
+        # Repeat boundary values so each quadrant still uses weights that sum to one.
+        padded = F.pad(x, (1, 1, 1, 1), mode="replicate")
+        output = F.conv_transpose2d(padded, kernel, stride=2, padding=1, groups=self.channels)
+        return output[..., 2:-2, 2:-2]
 
 
 class C3(nn.Module):

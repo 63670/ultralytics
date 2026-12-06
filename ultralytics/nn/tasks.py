@@ -68,6 +68,7 @@ from ultralytics.nn.modules import (
     MorphologyAdaptiveUpsample,
     CellDetailUpsample,
     PhaseAwareUpsample,
+    QuadrantDifferenceUpsample,
     C2fPSA,
     C3Ghost,
     C3k2,
@@ -2203,7 +2204,15 @@ def parse_model(d, ch, verbose=True):
                 raise ValueError(f"{m.__name__} requires a single layer with [coarse_feature, lateral_feature].")
             c2 = ch[f[0]]
             args = [c2, ch[f[1]], *args]
-        elif m in {CARAFEUpsample, DySampleUpsample, ContentAwareUpsample, ContentAwareUpsampleLite, GatedInterpolationUpsample, PhaseAwareUpsample}:
+        elif m in {
+            CARAFEUpsample,
+            DySampleUpsample,
+            ContentAwareUpsample,
+            ContentAwareUpsampleLite,
+            GatedInterpolationUpsample,
+            PhaseAwareUpsample,
+            QuadrantDifferenceUpsample,
+        }:
             c2 = ch[f]
             args = [c2, *args]
         elif m in frozenset({HGStem, HGBlock}):
