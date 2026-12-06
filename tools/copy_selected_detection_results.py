@@ -22,7 +22,7 @@ def copy_new(source: Path, target: Path) -> None:
             raise
 
 
-def copy_model(model: Path, compare: Path, selected: dict[str, str], dry_run: bool) -> tuple[int, int, int]:
+def copy_model(model: Path, output: Path, selected: dict[str, str], dry_run: bool) -> tuple[int, int, int]:
     """Match full file names across all splits and keep existing destination files."""
     matches = defaultdict(list)
     for result in model.rglob("*"):
@@ -32,7 +32,7 @@ def copy_model(model: Path, compare: Path, selected: dict[str, str], dry_run: bo
 
     copied = unchanged = problems = 0
     for name, original_name in selected.items():
-        target = compare / model.name / original_name
+        target = output / original_name
         candidates = sorted(matches[name])
         if not candidates:
             print(f"  Missing: {original_name}")
@@ -49,7 +49,7 @@ def copy_model(model: Path, compare: Path, selected: dict[str, str], dry_run: bo
                 if dry_run:
                     copied += 1
                     continue
-                target.parent.mkdir(exist_ok=True)
+                target.parent.mkdir(parents=True, exist_ok=True)
                 try:
                     copy_new(source, target)
                 except FileExistsError:
@@ -71,42 +71,71 @@ def copy_model(model: Path, compare: Path, selected: dict[str, str], dry_run: bo
 def main() -> int:
     desktop = Path.home() / "Desktop"
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=desktop / "detection-results", help="Full detection results")
-    parser.add_argument("--compare", type=Path, default=desktop / "MCGI-compare", help="Destination containing ours/")
+    parser.add_argument("--selected", type=Path, help="Folder containing the manually selected images")
+    parser.add_argument(
+        "--results", "--source", type=Path, default=desktop / "detection-results", help="Root of the full model results"
+    )
+    parser.add_argument(
+        "--output", "--compare", type=Path, help="Destination root (default: parent of --selected)"
+    )
     parser.add_argument(
         "--exclude",
         nargs="*",
-        default=("ours", "MCGI", "ISU-YOLO"),
-        help="Source folders to skip (default: ours MCGI ISU-YOLO)",
+        metavar="MODEL",
+        help="Result folder names to skip",
     )
     parser.add_argument("--dry-run", action="store_true", help="Report matches without writing files")
     args = parser.parse_args()
-    source, compare = args.source.resolve(), args.compare.resolve()
-    if source.is_relative_to(compare) or compare.is_relative_to(source):
-        parser.error("Source and comparison directories must be separate.")
-    ours = compare / "ours"
-    if not source.is_dir() or not ours.is_dir():
-        parser.error(f"Expected existing directories: {source} and {ours}")
+
+    results = args.results.resolve()
+    if args.selected is None:
+        output = (args.output or desktop / "MCGI-compare").resolve()
+        selection = (output / "ours").resolve()
+        default_exclusions = ("ours", "MCGI", "ISU-YOLO")
+    else:
+        selection = args.selected.resolve()
+        output = args.output.resolve() if args.output is not None else selection.parent
+        default_exclusions = ()
+    if not results.is_dir():
+        parser.error(f"Results directory does not exist: {results}")
+    if not selection.is_dir():
+        parser.error(f"Selected image directory does not exist: {selection}")
+    if output.exists() and not output.is_dir():
+        parser.error(f"Output path is not a directory: {output}")
+    if results.is_relative_to(output) or output.is_relative_to(results):
+        parser.error("Results and output directories must be separate.")
+    if output.is_relative_to(selection):
+        parser.error("Output must be outside the selected image directory.")
 
     selected = {
         path.name.casefold(): path.name
-        for path in sorted(ours.iterdir())
+        for path in sorted(selection.iterdir())
         if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES
     }
     if not selected:
-        parser.error(f"No selected images found in {ours}")
-    # Always protect the hand-picked originals from a similarly named source folder.
-    excluded = {"ours", *(name.casefold() for name in args.exclude)}
-    models = sorted(path for path in source.iterdir() if path.is_dir() and path.name.casefold() not in excluded)
+        parser.error(f"No selected images found in {selection}")
+    exclusions = default_exclusions if args.exclude is None else args.exclude
+    excluded = {name.casefold() for name in exclusions}
+    models = {}
+    for model in sorted(results.iterdir()):
+        if not model.is_dir() or model.name.casefold() in excluded:
+            continue
+        model_output = (output / model.name).resolve()
+        if model_output.is_relative_to(selection):
+            print(f"Skipping {model.name}/ because its destination is the selected image directory.")
+            continue
+        if model_output.is_relative_to(results):
+            parser.error(f"Model destination points into the results directory: {model_output}")
+        models[model] = model_output
     if not models:
-        parser.error(f"No model or GT directories found in {source}")
+        parser.error(f"No model or GT directories found in {results}")
 
     print(f"{len(selected)} selected images, {len(models)} result folders")
     action = "would copy" if args.dry_run else "copied"
     copied_total = unchanged_total = problem_total = 0
-    for model in models:
+    for model, model_output in models.items():
         print(f"{model.name}/")
-        copied, unchanged, problems = copy_model(model, compare, selected, args.dry_run)
+        copied, unchanged, problems = copy_model(model, model_output, selected, args.dry_run)
         copied_total += copied
         unchanged_total += unchanged
         problem_total += problems
