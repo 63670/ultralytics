@@ -44,7 +44,7 @@ pingwen_hybrid_split/
 
 YOLO 训练时使用输出的 `yolo/data.yaml`。COCO 的 `file_name` 相对于对应的 `train2017/`、`val2017/` 或 `test2017/`，训练框架的图片前缀应指向相应目录。
 
-运行回归测试：
+使用 [test_split_hybrid_dataset.py](test_split_hybrid_dataset.py) 运行回归测试。
 
 ```powershell
 python -m unittest scripts.test_split_hybrid_dataset -v
