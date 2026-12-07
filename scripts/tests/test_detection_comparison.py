@@ -13,6 +13,27 @@ from scripts.export_detection_comparison import class_mapping, gt_boxes, main, p
 
 
 class DetectionComparisonTests(unittest.TestCase):
+    def test_bdfd_alias_exports_gt_from_valid_without_a_manifest(self):
+        with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()):
+            root = Path(temp)
+            dataset = root / "datasets" / "BDFD9_v3"
+            images = dataset / "valid" / "images"
+            labels = dataset / "valid" / "labels"
+            images.mkdir(parents=True)
+            labels.mkdir()
+            (dataset / "data.yaml").write_text("names: [a, b, c, d, e, f, g, h, i]\n", encoding="utf-8")
+            Image.new("RGB", (120, 80), "white").save(images / "one.jpg")
+            (labels / "one.txt").write_text("8 .5 .5 .4 .2\n", encoding="utf-8")
+            output = root / "results"
+            with patch("pathlib.Path.home", return_value=root):
+                common = ["--dataset", "BDFD9_v3", "--splits", "val", "--results-dir", str(output)]
+                self.assertEqual(main(["--backend", "gt", *common]), 0)
+                self.assertEqual(main(["--backend", "compose", "--models", "GT", *common]), 0)
+            exported = output / "bdfd9_v3" / "side-by-side"
+            gt = json.loads((exported / "GT" / "val" / "one.jpg.json").read_text())
+            self.assertEqual(gt["detections"][0]["class_id"], 8)
+            self.assertTrue((exported / "comparison" / "val" / "one.jpg.png").is_file())
+
     def test_gt_coordinates_and_empty_background(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)/"labels.txt"

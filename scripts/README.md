@@ -10,7 +10,6 @@
 | 用权重画全量检测框、基线结果及 GT | [只绘图](evaluate_detection_metrics.md#只绘图) |
 | 本地按手选样例复制其他模型的同名图片 | [Windows 本地收集检测对比图](copy_selected_detection_results.md) |
 | 导出预测 JSON、拼接论文检测案例、绘制热力图、散点图和结构图 | [论文图表](paper-figures.md) |
-| 单独复测 GPU 模型前向 FPS | [GPU 前向测速](benchmark_torch_fps.md) |
 | 导出 RKOPT ONNX、转换 INT8 RKNN、在板端评估精度 | [RKNN 转换与测试流程](rk3566-rknn-accuracy.md) |
 | 使用 Toolkit2 连板测纯推理耗时或分层耗时 | [RKNN 测速](benchmark_rknn.md) |
 

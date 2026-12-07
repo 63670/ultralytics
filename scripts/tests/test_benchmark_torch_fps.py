@@ -1,12 +1,9 @@
 """Check timing accounting and input validation without requiring CUDA or model downloads."""
 import contextlib
-import io
-import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
-from scripts.benchmark_torch_fps import count_forward_flops, digest, image_files, measure, parse_args
+from scripts._forward_benchmark import count_forward_flops, measure
 
 
 class FakeCuda:
@@ -80,7 +77,7 @@ class TorchFpsTests(unittest.TestCase):
 
     def test_cpu_timing_uses_wall_clock_without_cuda(self):
         torch = FakeTorch()
-        with patch("scripts.benchmark_torch_fps.perf_counter", side_effect=[0.0, 0.004]):
+        with patch("scripts._forward_benchmark.perf_counter", side_effect=[0.0, 0.004]):
             result = measure(lambda _: None, [0], 1, 2, 1, torch, cuda=False)
         self.assertEqual(result["mean_ms"], 2.0)
         self.assertEqual(result["fps"], 500.0)
@@ -130,29 +127,6 @@ class TorchFpsTests(unittest.TestCase):
         self.assertEqual(count_forward_flops(layer, forward, [tokens], torch), expected)
         self.assertEqual(torch.backends.mha.get_fastpath_enabled(), fastpath)
         self.assertTrue(layer.in_proj_weight.requires_grad)
-
-    def test_images_have_deterministic_order_and_limit(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            for name in ("b.jpg", "a.png", "c.JPG", "labels.txt"):
-                (root / name).write_bytes(b"test")
-            self.assertEqual([p.name for p in image_files(root, 2)], ["a.png", "b.jpg"])
-            self.assertEqual(digest(root / "a.png"), digest(root / "b.jpg"))
-
-    def test_protocol_defaults_and_argument_validation(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            checkpoint = root / "weights.pt"
-            checkpoint.touch()
-            base = ["--weights", str(checkpoint), "--images", str(root)]
-            args = parse_args(base)
-            self.assertEqual((args.imgsz, args.warmup, args.iterations, args.repeat), (640, 50, 200, 5))
-            self.assertTrue(args.fuse)
-            self.assertFalse(parse_args(base + ["--no-fuse"]).fuse)
-            for extra in (["--warmup", "-1"], ["--backend", "mmdet"], ["--output", str(checkpoint)]):
-                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-                    parse_args(base + extra)
-
 
 if __name__ == "__main__":
     unittest.main()

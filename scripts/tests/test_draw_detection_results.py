@@ -51,8 +51,9 @@ class DrawDetectionResultsTests(unittest.TestCase):
         predictor = Mock(return_value=records)
         with contextlib.redirect_stdout(io.StringIO()):
             with patch("scripts.evaluate_detection_metrics.build_ultralytics_predictor", return_value=(predictor, ["defect"])):
-                self.assertEqual(main(["--weights", str(weights), *self.common]), 0)
-        output = weights.parent.parent / "detection-results"
+                self.assertEqual(main(["--weights", str(weights), "--name", "Own",
+                                       "--results-dir", str(self.root / "results"), *self.common]), 0)
+        output = self.root / "results" / "data" / "Own"
         rendered = sorted(path for path in output.rglob("*") if path.is_file())
         self.assertEqual(len(rendered), 4)
         self.assertEqual({path.suffix for path in rendered}, {".png"})
@@ -147,11 +148,11 @@ class DrawDetectionResultsTests(unittest.TestCase):
         output = self.root / "results"
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as errors:
             self.assertEqual(main(["--gt", "--output", str(output), *self.common]), 1)
-        self.assertIn(repr(str(label)), errors.getvalue())
+        self.assertIn(repr(str(label.parent.resolve() / label.name)), errors.getvalue())
         self.assertFalse((output / "GT" / "train" / "nested" / "one.jpg.png").exists())
 
-    def test_draw_mode_accepts_split_first_layout(self):
-        dataset = self.root / "split-first"
+    def test_draw_mode_accepts_bdfd_alias_and_draws_weights_and_gt_together(self):
+        dataset = self.root / "datasets" / "BDFD9_v3"
         images = dataset / "valid" / "images"
         labels = dataset / "valid" / "labels"
         images.mkdir(parents=True)
@@ -159,11 +160,16 @@ class DrawDetectionResultsTests(unittest.TestCase):
         Image.new("RGB", (120, 80), "white").save(images / "one.jpg")
         (labels / "one.txt").write_text("", encoding="utf-8")
         (dataset / "data.yaml").write_text("names: [defect]\n", encoding="utf-8")
-        output = self.root / "split-first-draw"
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(evaluate(["draw", "--gt", "--dataset", str(dataset),
-                                       "--output", str(output), "--splits", "val"]), 0)
-        self.assertTrue((output / "GT" / "val" / "one.jpg.png").is_file())
+        output = self.root / "results"
+        weights = self.root / "best.pt"
+        weights.touch()
+        with contextlib.redirect_stdout(io.StringIO()), patch("pathlib.Path.home", return_value=self.root):
+            with patch("scripts.evaluate_detection_metrics.build_ultralytics_predictor",
+                       return_value=(lambda _: [], ["defect"])):
+                self.assertEqual(evaluate(["draw", "--gt", "--dataset", "bdfd9_v3", "--weights", str(weights),
+                                           "--name", "Ours", "--results-dir", str(output), "--splits", "val"]), 0)
+        self.assertTrue((output / "bdfd9_v3" / "GT" / "val" / "one.jpg.png").is_file())
+        self.assertTrue((output / "bdfd9_v3" / "Ours" / "val" / "one.jpg.png").is_file())
 
     def test_named_datasets_select_separate_annotations_configs_and_outputs(self):
         annotations = {}
@@ -185,12 +191,13 @@ class DrawDetectionResultsTests(unittest.TestCase):
                 config = run / "detr_r50.py"
                 weights.touch()
                 config.touch()
-                args = parse_args(["--dataset", dataset, "--weights", str(weights), "--draw", "--gt"])
+                args = parse_args(["--dataset", dataset, "--weights", str(weights), "--draw", "--gt",
+                                   "--results-dir", str(self.root / "results"), "--name", "DETR"])
                 self.assertEqual(args.backend, "mmdet")
                 self.assertEqual(args.config, config)
                 self.assertEqual(args.ann_file, annotations[dataset])
                 self.assertEqual(args.img_folder, annotations[dataset].parent.parent)
-                self.assertEqual(args.output, run / "evaluation" / dataset / weights.stem / "metrics.tsv")
+                self.assertEqual(args.output, self.root / "results" / dataset / "DETR" / "metrics.tsv")
                 self.assertEqual(args.draw_dir, args.output.parent / "overlays")
 
     def test_rtdetr_r18_uses_zero_based_annotations_and_shared_config(self):
@@ -236,7 +243,7 @@ class DrawDetectionResultsTests(unittest.TestCase):
             "parameters_after_conversion": 3023329, "forward_flops": 8200000000, "fps": 454.0, "device_name": "GPU",
         }
         with contextlib.redirect_stdout(io.StringIO()):
-            with patch("scripts.benchmark_torch_fps.benchmark_forward", return_value=result) as benchmark:
+            with patch("scripts._forward_benchmark.benchmark_forward", return_value=result) as benchmark:
                 append_efficiency_metrics(rows, args, truth)
         benchmark_args, paths = benchmark.call_args.args
         self.assertEqual((benchmark_args.device, benchmark_args.imgsz, benchmark_args.num_classes), ("0", 640, 2))

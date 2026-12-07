@@ -10,10 +10,63 @@ import math
 import sys
 from pathlib import Path
 
+import yaml
 from PIL import Image, ImageDraw, ImageFont
 
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
-COLORS = ("#ff4444", "#0099ff", "#00bb66")
+COLORS = ("#ff4444", "#0099ff", "#00bb66", "#b455e8", "#ff9500", "#e837ab", "#19b8b8", "#859b00", "#6d541d")
+RESULTS_ROOT = Path(__file__).resolve().parents[1] / "runs" / "detection-results"
+SPLITS = ("train", "val", "test")
+
+
+def dataset_key(name):
+    """Normalize built-in aliases and keep custom dataset directory names."""
+    aliases = {"pingwen": "pingwen", "pingwen_yolo": "pingwen", "pingwen_coco": "pingwen",
+               "pingwen_coco_rtdetr": "pingwen", "bdfd9_v3": "bdfd9_v3"}
+    return aliases.get(name.casefold(), name)
+
+
+def drawing_dataset(value):
+    """Resolve a built-in YOLO dataset name or an explicit root directory."""
+    root = Path(value).expanduser()
+    if root.is_dir():
+        root = root.resolve()
+        return dataset_key(root.name), root
+    names = {"pingwen": "pingwen_yolo", "bdfd9_v3": "BDFD9_v3"}
+    key = value.casefold()
+    if key in names:
+        return key, Path.home() / "datasets" / names[key]
+    return dataset_key(root.name), root.resolve()
+
+
+def split_folders(dataset, split):
+    """Find paired image and label directories for either YOLO split layout."""
+    for folder in ("val", "valid") if split == "val" else (split,):
+        images = dataset / "images" / folder
+        if images.is_dir():
+            return images, dataset / "labels" / folder
+        images = dataset / folder / "images"
+        if images.is_dir():
+            return images, dataset / folder / "labels"
+    raise FileNotFoundError(f"No image folder for {split!r} in {dataset}")
+
+
+def dataset_class_names(dataset, fallback=None):
+    """Load YOLO class names in numeric class order."""
+    data_file = dataset / "data.yaml"
+    if data_file.is_file() or fallback is None:
+        data = yaml.safe_load(data_file.read_text(encoding="utf-8-sig"))
+        names = data.get("names") if isinstance(data, dict) else None
+    else:
+        names = fallback
+    if isinstance(names, dict):
+        indexed = {int(key): value for key, value in names.items()}
+        if set(indexed) != set(range(len(indexed))):
+            raise ValueError(f"Expected consecutive class IDs in {data_file}")
+        names = [indexed[index] for index in range(len(indexed))]
+    if not isinstance(names, list) or not names or not all(isinstance(name, str) for name in names):
+        raise ValueError(f"Expected class names in {data_file}")
+    return names
 
 
 def files(root):
@@ -153,7 +206,7 @@ def build_predictor(spec, names, args):
             value["pretrained"] = False
     if cfg.yaml_cfg.get("remap_mscoco_category", False):
         raise ValueError("This manifest requires custom contiguous RT-DETR class ids, not MS-COCO remapping")
-    mapping = class_mapping(spec["class_names"], names)
+    mapping = class_mapping(spec.get("class_names", names), names)
     checkpoint = torch.load(spec["weights"], map_location="cpu", weights_only=False)
     state = checkpoint["ema"]["module"] if checkpoint.get("ema") is not None else checkpoint["model"]
     model = cfg.model
@@ -191,13 +244,13 @@ def export(spec, names, args):
                 "preprocessing": preprocessing, "weights_sha256": digest(spec["weights"]) if predict else None,
                 "config_sha256": digest(spec["config"]) if spec.get("config") else None, "images": []}
     for split in args.splits:
-        image_root = args.dataset / "images" / split
+        image_root, label_root = split_folders(args.dataset, split)
         for path in files(image_root):
             relative = path.relative_to(image_root)
             with Image.open(path) as original:
                 image = original.convert("RGB")
             records = predict(path) if predict else gt_boxes(
-                args.dataset / "labels" / split / relative.with_suffix(".txt"), image.size, names)
+                label_root / relative.with_suffix(".txt"), image.size, names)
             output = root / split / relative.parent / (relative.name + ".png")
             output.parent.mkdir(parents=True, exist_ok=True)
             draw(image, records, names, args).save(output)
@@ -215,7 +268,7 @@ def compose(names, args):
     """One labeled comparison strip per image, with a strict check that every model used that image."""
     title_font = font(22)
     for split in args.splits:
-        image_root = args.dataset / "images" / split
+        image_root, _ = split_folders(args.dataset, split)
         for source in files(image_root):
             relative = source.relative_to(image_root)
             panels = []
@@ -246,10 +299,12 @@ def compose(names, args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backend", required=True, choices=("gt", "ultralytics", "mmdet", "rtdetrv2", "compose"))
-    parser.add_argument("--manifest", type=Path, default=Path(__file__).with_name("detection_comparison_models.json"))
-    parser.add_argument("--dataset", type=Path, default=Path("/home/tkz/datasets/pingwen_yolo"))
-    parser.add_argument("--output", type=Path, default=Path("runs/detection_comparison"))
-    parser.add_argument("--splits", nargs="+", default=["train", "val", "test"], choices=("train", "val", "test"))
+    parser.add_argument("--manifest", type=Path, help="Dataset-specific JSON model list.")
+    parser.add_argument("--dataset", default="pingwen", help="pingwen, bdfd9_v3, or a YOLO dataset directory.")
+    destination = parser.add_mutually_exclusive_group()
+    destination.add_argument("--output", type=Path, help="Exact destination directory.")
+    destination.add_argument("--results-dir", type=Path, default=RESULTS_ROOT, help="Shared results root.")
+    parser.add_argument("--splits", nargs="+", default=SPLITS, choices=SPLITS)
     parser.add_argument("--models", nargs="+", help="Optional model-name subset; compose accepts GT as well.")
     parser.add_argument("--device", default="0", help="CUDA index or cpu")
     parser.add_argument("--imgsz", type=int, default=640, help="YOLO and RT-DETR input size; MMDet uses its test config")
@@ -265,9 +320,19 @@ def main(argv=None):
     if not 0 <= args.conf <= 1 or not 0 <= args.iou <= 1 or min(
             args.imgsz, args.max_det, args.line_width, args.font_size, args.panel_width) <= 0:
         parser.error("Invalid threshold or non-positive size/count")
-    data = json.loads(args.manifest.read_text(encoding="utf-8"))
-    names, specs = data["classes"], data["models"]
-    known = ["GT"] + [s["name"] for s in specs]
+    dataset, args.dataset = drawing_dataset(args.dataset)
+    args.output = (args.output or args.results_dir / dataset / "side-by-side").expanduser().resolve()
+    if args.manifest is None and args.backend not in ("gt", "compose"):
+        parser.error("Pass --manifest with model checkpoints trained on the selected dataset.")
+    if args.backend == "compose" and args.manifest is None and not args.models:
+        parser.error("Pass --models to select comparison columns, or provide --manifest.")
+    try:
+        data = json.loads(args.manifest.read_text(encoding="utf-8")) if args.manifest else {}
+        names = dataset_class_names(args.dataset, data.get("classes")) if args.backend != "compose" else None
+        specs = data.get("models", [])
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        parser.error(str(error))
+    known = ["GT"] + [spec["name"] for spec in specs] if args.manifest else args.models or ["GT"]
     if len(set(known)) != len(known) or any(Path(n).name != n or n in {".", ".."} for n in known):
         parser.error("Model names must be unique single directory names")
     if args.models and set(args.models) - set(known):
