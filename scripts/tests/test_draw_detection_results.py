@@ -53,7 +53,7 @@ class DrawDetectionResultsTests(unittest.TestCase):
             with patch("scripts.evaluate_detection_metrics.build_ultralytics_predictor", return_value=(predictor, ["defect"])):
                 self.assertEqual(main(["--weights", str(weights), "--name", "Own",
                                        "--results-dir", str(self.root / "results"), *self.common]), 0)
-        output = self.root / "results" / "data" / "Own"
+        output = self.root / "results" / "Own"
         rendered = sorted(path for path in output.rglob("*") if path.is_file())
         self.assertEqual(len(rendered), 4)
         self.assertEqual({path.suffix for path in rendered}, {".png"})
@@ -168,8 +168,8 @@ class DrawDetectionResultsTests(unittest.TestCase):
                        return_value=(lambda _: [], ["defect"])):
                 self.assertEqual(evaluate(["draw", "--gt", "--dataset", "bdfd9_v3", "--weights", str(weights),
                                            "--name", "Ours", "--results-dir", str(output), "--splits", "val"]), 0)
-        self.assertTrue((output / "bdfd9_v3" / "GT" / "val" / "one.jpg.png").is_file())
-        self.assertTrue((output / "bdfd9_v3" / "Ours" / "val" / "one.jpg.png").is_file())
+        self.assertTrue((output / "GT" / "val" / "one.jpg.png").is_file())
+        self.assertTrue((output / "Ours" / "val" / "one.jpg.png").is_file())
 
     def test_named_datasets_select_separate_annotations_configs_and_outputs(self):
         annotations = {}
@@ -197,7 +197,10 @@ class DrawDetectionResultsTests(unittest.TestCase):
                 self.assertEqual(args.config, config)
                 self.assertEqual(args.ann_file, annotations[dataset])
                 self.assertEqual(args.img_folder, annotations[dataset].parent.parent)
-                self.assertEqual(args.output, self.root / "results" / dataset / "DETR" / "metrics.tsv")
+                self.assertEqual(args.output, self.root / "results" / "DETR" / "metrics.tsv")
+                default = parse_args(["--dataset", dataset, "--weights", str(weights), "--name", "DETR"])
+                directory = "detection-results" if dataset == "pingwen" else "detection-results-bdfd9_v3"
+                self.assertEqual(default.output.parent.parent.name, directory)
                 self.assertEqual(args.draw_dir, args.output.parent / "overlays")
 
     def test_rtdetr_r18_uses_zero_based_annotations_and_shared_config(self):

@@ -1,6 +1,8 @@
 # evaluate_detection_metrics.py 用法
 
-同一个脚本负责测试集评估、GPU FPS 和检测图。评估、全量画框和拼接图默认写入 `runs/detection-results/`。可用 `--results-dir` 更换整个输出根目录，用 `--name` 让同一个模型的评估和预测图归入同一子目录。数据集名可写 `pingwen`、`bdfd9_v3`，也可传对应格式的数据集根目录。
+同一个脚本负责测试集评估、GPU FPS 和检测图。`--results-dir` 指向直接存放 `GT/` 和各模型文件夹的目录。用 `--name` 让同一个模型的指标和预测图归入同一个子目录。数据集名可写 `pingwen`、`bdfd9_v3`，也可传对应格式的数据集根目录。
+
+省略 `--results-dir` 时，自采集数据用 `runs/detection-results/`，BDFD9_v3 用 `runs/detection-results-bdfd9_v3/`。为不同数据集指定各自的结果目录，可以避免同名模型和图片相互覆盖。
 
 ## 同时计算指标和绘图
 
@@ -12,7 +14,7 @@ cd ~/code/github/ultralytics
 
 python scripts/evaluate_detection_metrics.py --dataset bdfd9_v3 \
   --weights runs/detect/BDFD9_v3/mcgi/14/weights/best.pt \
-  --name MCGI --device 0 --draw --gt
+  --name MCGI --device 0 --results-dir runs/detection-results-bdfd9_v3
 ```
 
 MMDetection 和 RT-DETRv2 同样用数据集加权重。在对应仓库和环境里用绝对路径调用本脚本。
@@ -49,16 +51,18 @@ python scripts/evaluate_detection_metrics.py --dataset bdfd9_v3 \
 `draw` 从 YOLO 数据读取类别名与图片，支持 `images/train` 和 `train/images` 两种布局。BDFD9_v3 的 `valid` 在输出中统一为 `val`。默认遍历训练、验证和测试集，可加 `--splits test` 只画测试集。每个样本保存一张原分辨率 PNG。
 
 ```bash
-# 自己的模型与 GT
-python scripts/evaluate_detection_metrics.py draw --dataset bdfd9_v3 \
-  --weights runs/detect/BDFD9_v3/mcgi/14/weights/best.pt --name MCGI --gt
+RESULTS=runs/detection-results-bdfd9_v3
 
-# 仅画全量 GT
-python scripts/evaluate_detection_metrics.py draw --dataset bdfd9_v3 --gt
+# 自己的模型
+python scripts/evaluate_detection_metrics.py draw --dataset bdfd9_v3 \
+  --weights runs/detect/BDFD9_v3/mcgi/14/weights/best.pt --name MCGI --results-dir "$RESULTS"
 
 # 批量绘制指定基线，按需附加 --backend-env mmdet=mmdet --backend-env rtdetrv2=rtdetr
 python scripts/evaluate_detection_metrics.py draw --dataset bdfd9_v3 \
-  --baselines --manifest /path/to/bdfd9_baselines.json --gt --device 0
+  --baselines --manifest /path/to/bdfd9_baselines.json --gt --device 0 --results-dir "$RESULTS"
+
+# 也可单独画 GT
+python scripts/evaluate_detection_metrics.py draw --dataset bdfd9_v3 +  --gt --results-dir "$RESULTS"
 ```
 
 `--manifest` 中填该数据集上训练好的模型。示例：
@@ -76,7 +80,7 @@ RT-DETRv2 项另填 `repo` 和 `config`。其类顺序与数据集不同时填 `
 
 ## 标注与预测并排出图
 
-`compare` 保存每张 PNG 及其坐标 JSON，用源图校验后再拼接。GT 导出可直接读取 `data.yaml`，模型导出需要对应数据集的 `--manifest`。
+`compare` 在同一结果目录中保存 PNG 和坐标 JSON，校验源图和导出图后再拼接。GT 导出可直接读取 `data.yaml`，模型导出需要对应数据集的 `--manifest`。直接用 `draw` 即可得到仅包含 PNG 的检测框结果。
 
 ```bash
 python scripts/evaluate_detection_metrics.py compare --dataset bdfd9_v3 \
@@ -92,20 +96,15 @@ python scripts/evaluate_detection_metrics.py compare --dataset bdfd9_v3 \
 ## 输出位置
 
 ```text
-runs/detection-results/
-  bdfd9_v3/
-    MCGI/
-      metrics.tsv
-      overlays/{predictions,GT}/
-      {train,val,test}/
-    GT/{train,val,test}/
-    YOLOv8n/{train,val,test}/
-    side-by-side/
-      GT/test/
-      YOLOv8n/test/
-      comparison/test/
+runs/detection-results-bdfd9_v3/
+  GT/{train,val,test}/
+  MCGI/
+    metrics.tsv
+    {train,val,test}/
+  YOLOv8n/{train,val,test}/
+  DETR-R50/{train,val,test}/
 ```
 
-以上目录按实际运行模式生成。评估加 `--draw` 时，图来自统计 AP 的同一批候选框。`draw` 的全量图和并排拼接素材各有自己的子目录。`--output` 可覆盖单次操作的精确目标，评估时传 TSV 文件，`draw` 和 `compare` 时传目录。
+以上目录按实际运行模式生成。加 `--gt` 只需一次，即可将 GT 画到与模型并列的目录。评估加 `--draw` 时会把用于计算 AP 的候选框另存到对应模型的 `overlays/`。运行 `compare --backend compose` 后，拼图在 `comparison/`。`--output` 可覆盖单次操作的精确目标，评估时传 TSV 文件，`draw` 和 `compare` 时传目录。
 
 如果只需本地整理已经绘制的样例，见[复制脚本用法](copy_selected_detection_results.md)。

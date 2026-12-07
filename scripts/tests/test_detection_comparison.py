@@ -29,10 +29,9 @@ class DetectionComparisonTests(unittest.TestCase):
                 common = ["--dataset", "BDFD9_v3", "--splits", "val", "--results-dir", str(output)]
                 self.assertEqual(main(["--backend", "gt", *common]), 0)
                 self.assertEqual(main(["--backend", "compose", "--models", "GT", *common]), 0)
-            exported = output / "bdfd9_v3" / "side-by-side"
-            gt = json.loads((exported / "GT" / "val" / "one.jpg.json").read_text())
+            gt = json.loads((output / "GT" / "val" / "one.jpg.json").read_text())
             self.assertEqual(gt["detections"][0]["class_id"], 8)
-            self.assertTrue((exported / "comparison" / "val" / "one.jpg.png").is_file())
+            self.assertTrue((output / "comparison" / "val" / "one.jpg.png").is_file())
 
     def test_gt_coordinates_and_empty_background(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -91,7 +90,11 @@ class DetectionComparisonTests(unittest.TestCase):
                 self.assertEqual(data["detections"], [])
                 with Image.open(output/"comparison"/split/"one.jpg.png") as image:
                     self.assertEqual(image.size, (240, 120))
-            (output/"Empty"/"test"/"one.jpg.png").unlink()
+            overlay = output/"Empty"/"test"/"one.jpg.png"
+            Image.new("RGB", (120, 80), "white").save(overlay)
+            with self.assertRaisesRegex(ValueError, "Overlay changed after export"):
+                main(["--backend", "compose", "--splits", "test"]+common)
+            overlay.unlink()
             with self.assertRaises(FileNotFoundError):
                 main(["--backend", "compose", "--splits", "test"]+common)
             Image.new("RGB", (120, 80), "white").save(dataset/"images"/"train"/"one.jpg")

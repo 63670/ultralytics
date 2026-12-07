@@ -26,6 +26,13 @@ def dataset_key(name):
     return aliases.get(name.casefold(), name)
 
 
+def results_directory(dataset, directory=None):
+    """Place GT and model folders directly in the selected dataset's results directory."""
+    if directory is None:
+        directory = RESULTS_ROOT if dataset == "pingwen" else RESULTS_ROOT.with_name(f"{RESULTS_ROOT.name}-{dataset}")
+    return directory.expanduser().resolve()
+
+
 def drawing_dataset(value):
     """Resolve a built-in YOLO dataset name or an explicit root directory."""
     root = Path(value).expanduser()
@@ -257,6 +264,7 @@ def export(spec, names, args):
             source_hash = digest(path)
             output.with_suffix(".json").write_text(json.dumps({"image": str(path.resolve()), "size": image.size,
                                                               "image_sha256": source_hash,
+                                                              "overlay_sha256": digest(output),
                                                               "detections": records}, indent=2), encoding="utf-8")
             manifest["images"].append({"split": split, "file": relative.as_posix(), "sha256": source_hash,
                                        "detections": len(records)})
@@ -279,6 +287,8 @@ def compose(names, args):
                 metadata = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
                 if metadata["image"] != str(source.resolve()) or metadata["image_sha256"] != digest(source):
                     raise ValueError(f"Source image mismatch: {path}")
+                if metadata.get("overlay_sha256") and metadata["overlay_sha256"] != digest(path):
+                    raise ValueError(f"Overlay changed after export. Run compare for this model again: {path}")
                 with Image.open(path) as image:
                     h = round(image.height * args.panel_width / image.width)
                     panels.append(image.convert("RGB").resize((args.panel_width, h), Image.Resampling.LANCZOS))
@@ -303,7 +313,7 @@ def main(argv=None):
     parser.add_argument("--dataset", default="pingwen", help="pingwen, bdfd9_v3, or a YOLO dataset directory.")
     destination = parser.add_mutually_exclusive_group()
     destination.add_argument("--output", type=Path, help="Exact destination directory.")
-    destination.add_argument("--results-dir", type=Path, default=RESULTS_ROOT, help="Shared results root.")
+    destination.add_argument("--results-dir", type=Path, help="Directory containing GT and model folders.")
     parser.add_argument("--splits", nargs="+", default=SPLITS, choices=SPLITS)
     parser.add_argument("--models", nargs="+", help="Optional model-name subset; compose accepts GT as well.")
     parser.add_argument("--device", default="0", help="CUDA index or cpu")
@@ -321,7 +331,7 @@ def main(argv=None):
             args.imgsz, args.max_det, args.line_width, args.font_size, args.panel_width) <= 0:
         parser.error("Invalid threshold or non-positive size/count")
     dataset, args.dataset = drawing_dataset(args.dataset)
-    args.output = (args.output or args.results_dir / dataset / "side-by-side").expanduser().resolve()
+    args.output = results_directory(dataset, args.output or args.results_dir)
     if args.manifest is None and args.backend not in ("gt", "compose"):
         parser.error("Pass --manifest with model checkpoints trained on the selected dataset.")
     if args.backend == "compose" and args.manifest is None and not args.models:

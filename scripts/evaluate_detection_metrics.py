@@ -22,7 +22,6 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 
 from scripts.export_detection_comparison import (  # noqa: E402
-    RESULTS_ROOT,
     SPLITS,
     build_predictor,
     build_ultralytics_predictor,
@@ -33,6 +32,7 @@ from scripts.export_detection_comparison import (  # noqa: E402
     drawing_dataset,
     files,
     gt_boxes,
+    results_directory,
     split_folders,
 )
 
@@ -128,7 +128,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--ann-file", type=Path, help="Override the COCO annotation file or select another split.")
     destination = parser.add_mutually_exclusive_group()
     destination.add_argument("--output", type=Path, help="Override the metrics TSV path.")
-    destination.add_argument("--results-dir", type=Path, default=RESULTS_ROOT, help="Shared results root.")
+    destination.add_argument("--results-dir", type=Path, help="Directory containing GT and model folders.")
     parser.add_argument("--name", help="Model directory name within the shared results root.")
     parser.add_argument("--backend", choices=BACKENDS, help="Override framework detection.")
     parser.add_argument("--config", type=Path, help="Model config for RT-DETRv2 or MMDetection.")
@@ -170,7 +170,7 @@ def parse_args(argv=None) -> argparse.Namespace:
             source = args.checkpoint or args.predictions
             name = result_model_name(source, args.name)
             metrics = "metrics.tsv" if args.ann_file.stem == "instances_test2017" else f"metrics-{args.ann_file.stem}.tsv"
-            args.output = args.results_dir.expanduser().resolve() / dataset / name / metrics
+            args.output = results_directory(dataset, args.results_dir) / name / metrics
             if args.draw and args.draw_dir is None and metrics != "metrics.tsv":
                 args.draw_dir = args.output.with_name(f"overlays-{args.ann_file.stem}")
     except (OSError, ValueError) as error:
@@ -669,7 +669,7 @@ def draw_main(argv=None):
     parser.add_argument("--splits", nargs="+", choices=SPLITS, default=SPLITS)
     destination = parser.add_mutually_exclusive_group()
     destination.add_argument("--output", type=Path, help="Exact destination for the rendered PNGs.")
-    destination.add_argument("--results-dir", type=Path, default=RESULTS_ROOT, help="Shared results root.")
+    destination.add_argument("--results-dir", type=Path, help="Directory containing GT and model folders.")
     parser.add_argument("--name", help="Model directory name when drawing --weights.")
     parser.add_argument("--device", default="0", help="CUDA index or cpu.")
     parser.add_argument("--imgsz", type=int, default=640)
@@ -697,9 +697,8 @@ def draw_main(argv=None):
     dataset, args.dataset = drawing_dataset(args.dataset)
     if not args.dataset.is_dir():
         parser.error(f"YOLO dataset directory not found: {args.dataset}")
-    default_output = args.results_dir.expanduser().resolve() / dataset
     explicit_output = args.output
-    args.output = (args.output or default_output).expanduser().resolve()
+    args.output = results_directory(dataset, args.output or args.results_dir)
     if args.weights is not None:
         args.weights = args.weights.resolve()
         if args.weights.suffix.lower() != ".pt" or not args.weights.is_file():
