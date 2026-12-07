@@ -12,7 +12,7 @@ import onnx
 import onnxruntime as ort
 import torch
 
-from tools.export_rkopt_onnx import main as export_main
+from scripts.export_rkopt_onnx import main as export_main
 from ultralytics import YOLO
 from ultralytics.engine.exporter import Exporter
 from ultralytics.nn.modules import C2fDirectional, C2fRibbonAttention, ContentAwareUpsample, Detect

@@ -114,7 +114,7 @@ class TargetedComparisons(unittest.TestCase):
             DySampleUpsample(6,groups=4)
 
     def test_complexity_includes_new_operators_and_preserves_the_input_model(self):
-        from tools.run_mcgi_targeted import complexity
+        from scripts.run_mcgi_targeted import complexity
         for name in ("eca","cbam","dysample"):
             with self.subTest(model=name):
                 model=DetectionModel(str(CFG/f"yolov8n-fabric-{name}.yaml"),verbose=False).eval()

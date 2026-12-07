@@ -11,7 +11,7 @@ import time
 
 ROOT=Path(__file__).resolve().parents[1]
 OUTPUT=ROOT/"runs/detect/targeted-mcgi-isolated"
-SCRIPT=ROOT/"tools/run_mcgi_targeted.py"
+SCRIPT=ROOT/"scripts/run_mcgi_targeted.py"
 LOCK=threading.Lock()
 STOP=threading.Event()
 TASKS=queue.Queue()

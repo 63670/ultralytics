@@ -25,15 +25,15 @@ python -c "from rknn.api import RKNN; r = RKNN(); print(r.list_devices()); r.rel
 以下命令在仓库根目录执行。模型文件名是示例，请替换为三个实际部署的文件；若导出结果是目录，传入其中的 `.rknn` 文件。
 
 ```bash
-python tools/benchmark_rknn.py --model models/yolov8n.rknn --output results/yolov8n-perf.txt
-python tools/benchmark_rknn.py --model models/yolov8n-dme.rknn --output results/dme-perf.txt
-python tools/benchmark_rknn.py --model models/yolov8n-dme-cafr.rknn --output results/full-perf.txt
+python scripts/benchmark_rknn.py --model models/yolov8n.rknn --output results/yolov8n-perf.txt
+python scripts/benchmark_rknn.py --model models/yolov8n-dme.rknn --output results/dme-perf.txt
+python scripts/benchmark_rknn.py --model models/yolov8n-dme-cafr.rknn --output results/full-perf.txt
 ```
 
 测 RK3588 时，传入为 RK3588 编译的模型，并显式指定目标平台。
 
 ```bash
-python tools/benchmark_rknn.py --model models/dcc-rk3588.rknn --target rk3588 --output results/dcc-rk3588-perf.txt
+python scripts/benchmark_rknn.py --model models/dcc-rk3588.rknn --target rk3588 --output results/dcc-rk3588-perf.txt
 ```
 
 默认 `target=rk3566`、`perf_debug=False`，先丢弃 1 次 `eval_perf()` 报告，再保留 5 次报告。`--warmup` 和 `--repeat` 控制的是该 API 的调用次数，SDK 内部的运行次数由 SDK 自身控制。全程只有一次模型加载和运行环境初始化，二者不计入报告的模型运行时间。
@@ -74,7 +74,7 @@ batch=1 时推理 FPS = 1,000,000 / Total Time(us)
 ## 4. 单独定位完整模型的瓶颈
 
 ```bash
-python tools/benchmark_rknn.py --model models/yolov8n-dme-cafr.rknn --profile --warmup 1 --repeat 1 --output results/full-profile.txt
+python scripts/benchmark_rknn.py --model models/yolov8n-dme-cafr.rknn --profile --warmup 1 --repeat 1 --output results/full-profile.txt
 ```
 
 `--profile` 设置 `perf_debug=True`，让 SDK 提供逐层耗时和可用的执行信息。逐层采样会引入额外开销，应使用不带 `--profile` 的结果比较三个模型的整体速度。

@@ -13,6 +13,6 @@
 - `migration.json` 记录迁移来源及图片哈希；原 `../TIE_submission/` 保留归档。
 - `.vscode/settings.json` 将编辑器预览和辅助文件写入 `build/`；`build.ps1` 同时发布同名 PDF 到本目录。
 
-稿件编译、散点图底图和检测案例拼接见 [论文图表脚本](../../scripts/paper-figures.md)。检测结果筛选和基线图片复制见 [Windows 本地收集检测对比图](../../tools/copy_selected_detection_results.md)。其他命令从 [项目脚本索引](../../scripts/README.md) 查找。
+稿件编译、散点图底图和检测案例拼接见 [论文图表脚本](../../scripts/paper-figures.md)。检测结果筛选和基线图片复制见 [Windows 本地收集检测对比图](../../scripts/copy_selected_detection_results.md)。其他命令从 [项目脚本索引](../../scripts/README.md) 查找。
 
 正文 Fig. 11 使用用户手动标注的 `figures/fps_accuracy.png`。生成的预览和底图另存。

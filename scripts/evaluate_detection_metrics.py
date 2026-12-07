@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 
-from tools.export_detection_comparison import (  # noqa: E402
+from scripts.export_detection_comparison import (  # noqa: E402
     build_predictor,
     build_ultralytics_predictor,
     class_mapping,
@@ -249,7 +249,7 @@ def native_predictions(args: argparse.Namespace, ground_truth) -> list[dict]:
 
     category_ids = sorted(ground_truth.cats)
     if args.backend == "rtdetrv2":
-        from tools.export_rtdetr_predictions import collect_predictions
+        from scripts.export_rtdetr_predictions import collect_predictions
 
         if category_ids != list(range(len(category_ids))):
             raise ValueError("For native RT-DETRv2 inference, use custom COCO annotations with IDs 0 to K-1.")
@@ -408,7 +408,7 @@ def report(evaluator, ground_truth, confidence: float | None) -> list[list[str]]
 
 
 def append_efficiency_metrics(rows: list[list[str]], args: argparse.Namespace, ground_truth) -> None:
-    from tools.benchmark_torch_fps import IMAGE_LIMIT, ITERATIONS, REPEAT, WARMUP, benchmark_forward
+    from scripts.benchmark_torch_fps import IMAGE_LIMIT, ITERATIONS, REPEAT, WARMUP, benchmark_forward
 
     images = sorted(image["file_name"] for image in ground_truth.imgs.values())[:IMAGE_LIMIT]
     paths = [args.img_folder / image for image in images]
@@ -729,7 +729,7 @@ def main(argv=None) -> int:
     if argv and argv[0] == "draw":
         return draw_main(argv[1:])
     if argv and argv[0] == "compare":
-        from tools.export_detection_comparison import main as compare_main
+        from scripts.export_detection_comparison import main as compare_main
 
         return compare_main(argv[1:])
     return evaluate_main(argv)

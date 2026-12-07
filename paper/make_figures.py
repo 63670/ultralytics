@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
 
 ROOT = Path(__file__).resolve().parent
-SOURCE = ROOT.parent / "tools" / "efficiency_results.csv"
+SOURCE = ROOT.parent / "scripts" / "efficiency_results.csv"
 
 
 def main():

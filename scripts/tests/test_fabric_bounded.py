@@ -14,7 +14,7 @@ import onnxruntime as ort
 import torch
 import torch.nn.functional as F
 
-from tools.export_rkopt_onnx import main as export_main
+from scripts.export_rkopt_onnx import main as export_main
 from ultralytics import YOLO
 from ultralytics.nn.modules import C2f, C2fAxisBounded, GatedInterpolationUpsample
 from ultralytics.nn.tasks import DetectionModel

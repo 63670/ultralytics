@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from tools.export_detection_comparison import class_mapping, gt_boxes, main, predictions
+from scripts.export_detection_comparison import class_mapping, gt_boxes, main, predictions
 
 
 class DetectionComparisonTests(unittest.TestCase):
@@ -61,7 +61,7 @@ class DetectionComparisonTests(unittest.TestCase):
                 {"name": "Empty", "backend": "ultralytics", "weights": str(weights)}]}))
             common = ["--dataset", str(dataset), "--output", str(output), "--manifest", str(manifest)]
             main(["--backend", "gt"]+common)
-            with patch("tools.export_detection_comparison.build_predictor", return_value=(lambda _: [], "fake")):
+            with patch("scripts.export_detection_comparison.build_predictor", return_value=(lambda _: [], "fake")):
                 main(["--backend", "ultralytics"]+common)
             main(["--backend", "compose", "--panel-width", "120"]+common)
             for split in ("train", "val", "test"):

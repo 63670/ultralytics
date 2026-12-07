@@ -17,7 +17,7 @@ from matplotlib.ticker import FixedLocator, FuncFormatter, NullLocator
 
 
 ROOT = Path(__file__).resolve().parent
-SOURCE = ROOT.parent / "tools" / "efficiency_results.csv"
+SOURCE = ROOT.parent / "scripts" / "efficiency_results.csv"
 AREA_PER_GFLOP = 5.5  # Matplotlib scatter area in points squared.
 STYLE = {
     "YOLOv5n": ("#4E79A7", "YOLOv5n", (4.7, 57.0)),

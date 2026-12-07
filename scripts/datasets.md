@@ -40,11 +40,13 @@ python scripts/split_hybrid_dataset.py --source "C:\Users\tankz\Desktop\pingwen_
 ## COCO 子集和预测格式转换
 
 ```bash
-python tools/make_coco_subset.py --annotations /path/to/instances_test2017.json \
+python scripts/make_coco_subset.py --annotations /path/to/instances_test2017.json \
   --images-file /path/to/selected-images.txt --output /path/to/instances_subset.json
 
-python tools/coco_predictions_to_yolo.py --annotations /path/to/instances_test2017.json \
+python scripts/coco_predictions_to_yolo.py --annotations /path/to/instances_test2017.json \
   --predictions /path/to/predictions.json --output-dir /path/to/yolo-predictions
 ```
 
 `--images-file` 每行一个图片名，与 COCO 标注的 `file_name` 对应。预测转 YOLO 可用 `--score-threshold` 筛选置信度，类别 ID 从 0 开始的预测需传 `--category-offset 0`。
+
+本仓库的 `qualitative_7.txt`、`qualitative_8.txt` 和 `qualitative_9.txt` 是早期定性评估的选图名单。标注中的 `file_name` 与名单一致时，可将其传给 `--images-file`。

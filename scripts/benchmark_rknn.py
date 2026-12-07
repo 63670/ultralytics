@@ -87,7 +87,7 @@ def main() -> int:
     try:
         from rknn.api import RKNN
     except ImportError:
-        print("RKNN-Toolkit2 is required on the PC host. See tools/benchmark_rknn.md for setup.", file=sys.stderr)
+        print("RKNN-Toolkit2 is required on the PC host. See scripts/benchmark_rknn.md for setup.", file=sys.stderr)
         return 1
     try:
         run_benchmark(args, RKNN)

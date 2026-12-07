@@ -80,7 +80,7 @@ python - <<'PY'
 from pathlib import Path
 import torch
 from ultralytics import YOLO
-from tools.run_mcgi_targeted import complexity
+from scripts.run_mcgi_targeted import complexity
 
 torch.set_num_threads(2)
 root = Path('ultralytics/cfg/models/v8')
@@ -99,7 +99,7 @@ The counter reports two computation totals consistently for all variants: Conv1d
 ## Checks without training
 
 ```bash
-python -m unittest discover -s tools/tests -p test_mcgi_targeted.py -v
+python -m unittest discover -s scripts/tests -p test_mcgi_targeted.py -v
 python -m unittest discover -s tests -p test_run_experiment.py -v
 ```
 

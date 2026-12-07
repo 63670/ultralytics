@@ -17,7 +17,7 @@ from mpl_toolkits.mplot3d import proj3d
 
 
 ROOT = Path(__file__).resolve().parent
-SOURCE = ROOT.parent / "tools" / "efficiency_results.csv"
+SOURCE = ROOT.parent / "scripts" / "efficiency_results.csv"
 STYLE = {
     "YOLOv5n": ("#4E79A7", "YOLOv5n", (-35, -12)),
     "YOLOv8n": ("#F28E2B", "YOLOv8n", (32, -9)),

@@ -13,7 +13,7 @@
 
 ## 1. 在服务器导出 RKOPT ONNX
 
-在训练权重所在的 Ultralytics 仓库中运行。[RKOPT 导出脚本](../tools/export_rkopt_onnx.py)保留自定义模块，并导出板端评估器需要的原始检测头输出。
+在训练权重所在的 Ultralytics 仓库中运行。[RKOPT 导出脚本](export_rkopt_onnx.py)保留自定义模块，并导出板端评估器需要的原始检测头输出。
 
 ```bash
 conda activate tkz-yolo
@@ -23,11 +23,11 @@ DATA=/home/tkz/datasets/pingwen_yolo
 OUT="$PWD/exports/rk3566_eval"
 mkdir -p "$OUT"
 
-python tools/export_rkopt_onnx.py \
+python scripts/export_rkopt_onnx.py \
   --weights runs/detect/axis-interp/1/weights/best.pt \
   --output "$OUT/mcgi-yolo.onnx" --imgsz 640 --opset 12
 
-python tools/export_rkopt_onnx.py \
+python scripts/export_rkopt_onnx.py \
   --weights runs/detect/yolov8n/yolov8n14/weights/best.pt \
   --output "$OUT/yolov8n.onnx" --imgsz 640 --opset 12
 ```
@@ -165,7 +165,7 @@ cd /home/tkz/code/github/ultralytics
 DATA=/home/tkz/datasets/pingwen_yolo
 OUT="$PWD/exports/rk3566_eval"
 
-python tools/export_rkopt_onnx.py \
+python scripts/export_rkopt_onnx.py \
   --weights runs/detect/jiot-ribbon-attention/cell-detail-upsample/6/weights/best.pt \
   --output "$OUT/isu-yolo-rkopt.onnx" --imgsz 640 --opset 12
 
@@ -189,4 +189,10 @@ python -c 'import onnx, sys; g = onnx.load(sys.argv[1]).graph; print("Outputs:",
 | MCGI-YOLO | 97.599% | 93.001% | 96.685% | 64.020% |
 | YOLOv8n | 88.323% | 81.316% | 90.193% | 57.290% |
 
-精度评估包含读图、预处理、推理、后处理和指标计算。需要复测论文中的 23 / 33 FPS 时，另用[纯模型推理测速流程](benchmark-rknn.md)测同一批 RKNN 文件。
+精度评估包含读图、预处理、推理、后处理和指标计算。需要复测论文中的 23 / 33 FPS 时，另用[纯模型推理测速流程](benchmark_rknn.md)测同一批 RKNN 文件。
+
+可在仓库根目录运行 RKOPT 导出回归测试。
+
+```bash
+python -m unittest discover -s scripts/tests -p test_rkopt_export.py -v
+```

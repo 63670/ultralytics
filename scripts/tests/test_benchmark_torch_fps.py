@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.benchmark_torch_fps import count_forward_flops, digest, image_files, measure, parse_args
+from scripts.benchmark_torch_fps import count_forward_flops, digest, image_files, measure, parse_args
 
 
 class FakeCuda:
@@ -80,7 +80,7 @@ class TorchFpsTests(unittest.TestCase):
 
     def test_cpu_timing_uses_wall_clock_without_cuda(self):
         torch = FakeTorch()
-        with patch("tools.benchmark_torch_fps.perf_counter", side_effect=[0.0, 0.004]):
+        with patch("scripts.benchmark_torch_fps.perf_counter", side_effect=[0.0, 0.004]):
             result = measure(lambda _: None, [0], 1, 2, 1, torch, cuda=False)
         self.assertEqual(result["mean_ms"], 2.0)
         self.assertEqual(result["fps"], 500.0)

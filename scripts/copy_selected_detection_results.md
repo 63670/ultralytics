@@ -5,7 +5,7 @@
 在仓库根目录打开 PowerShell，先预览当前 MCGI-YOLO 对比图的匹配结果。确认后去掉末尾的 `--dry-run` 执行复制。
 
 ```powershell
-python tools/copy_selected_detection_results.py `
+python scripts/copy_selected_detection_results.py `
   --selected "C:\Users\tankz\Desktop\MCGI-compare\ours" `
   --results "C:\Users\tankz\Desktop\detection-results" `
   --exclude MCGI ISU-YOLO `

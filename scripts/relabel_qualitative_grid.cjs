@@ -8,7 +8,7 @@ const sharp = require('sharp');
 async function main() {
   const [source, output] = process.argv.slice(2);
   if (!source || !output || process.argv.length !== 4) {
-    throw new Error('Usage: node tools/relabel_qualitative_grid.cjs SOURCE.png OUTPUT.png');
+    throw new Error('Usage: node scripts/relabel_qualitative_grid.cjs SOURCE.png OUTPUT.png');
   }
   const names = ['Labels', 'YOLOv8n', 'YOLO11n', 'YOLO26n',
     'RT-DETR-R18', 'Faster R-CNN-R50', 'DMFR-YOLO'];

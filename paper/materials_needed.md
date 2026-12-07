@@ -71,5 +71,5 @@ The current comparison table correctly labels all entries as retained test check
 - `references.bib`: bibliography, including the four provided papers and the relevant circular-knitting references.
 - `figures/system_overview.tex`, `figures/network.tex`, and `figures/modules.tex`: editable TikZ diagrams generated from the confirmed workflow and current source code.
 - `figures/qualitative_existing.png`: existing standardized qualitative grid, retained as a provisional figure.
-- `make_figures.py`: reproducible AP-vs-efficiency plot based on `../tools/efficiency_results.csv`.
+- `make_figures.py`: reproducible AP-vs-efficiency plot based on `../scripts/efficiency_results.csv`.
 - `build.ps1`: rebuilds figures, BibTeX, and `manuscript.pdf` on Windows PowerShell.

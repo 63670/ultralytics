@@ -34,7 +34,7 @@ SAMP-YOLO 使用 `ultralytics/cfg/models/v8/yolov8n-fabric-directional-contrast-
 - 系统章的 Fig. 1–2 展示工作流程与实物。检测器章的 Fig. 3–5 依次对应网络总览、两个模块和交错分组。检测结果对比图 Fig. 6 的行序与划分见下表。
 - 由全部 468 个标注框核对形态。横向、纵向、孔洞的长短边比中位数依次为 5.65、8.82、1.42，短边中位数为 30.5、30.6、27.8 像素。正文用一个理想化的 3 像素横移例子说明细框 IoU 对短边方向的偏移敏感。
 - 根据 `pingwen_coco/split_summary.json` 和 YOLO 目录核对分割及实例数。COCO 版沿用 YOLO 图像划分。本文评估基于图像级留出，按布卷或采集时段分组的评估待补。
-- 协议来自 `scripts/run_experiment.sh`、`tools/detection_comparison_models.json`，以及 RT-DETRv2 和 MMDetection 的 `pingwen` 配置。ISU-YOLO 为 seed 6。其余基线使用各自已记录的训练和评价流程。RT-DETRv2 和 MMDetection 的原始 P/R 计算点、实际种子及历史检查点记录需要归档复核，尤其是主表中 RT-DETR-R18 与 DETR-R50 相同的 P/R 数值。Fig. 6 使用已有叠图，实际绘图阈值需从原命令补录。
+- 协议来自 `scripts/run_experiment.sh`、`scripts/detection_comparison_models.json`，以及 RT-DETRv2 和 MMDetection 的 `pingwen` 配置。ISU-YOLO 为 seed 6。其余基线使用各自已记录的训练和评价流程。RT-DETRv2 和 MMDetection 的原始 P/R 计算点、实际种子及历史检查点记录需要归档复核，尤其是主表中 RT-DETR-R18 与 DETR-R50 相同的 P/R 数值。Fig. 6 使用已有叠图，实际绘图阈值需从原命令补录。
 
 ### 原检测对比图与误差案例
 

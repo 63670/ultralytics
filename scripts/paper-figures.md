@@ -1,6 +1,6 @@
 # 论文图表
 
-检测框全量导出和指标见 [评估脚本用法](../tools/evaluate_detection_metrics.md)，本地筛图见 [复制脚本用法](../tools/copy_selected_detection_results.md)。以下命令从 Ultralytics 仓库根目录运行，路径按实际实验替换。
+检测框全量导出和指标见 [评估脚本用法](evaluate_detection_metrics.md)，本地筛图见 [复制脚本用法](copy_selected_detection_results.md)。以下命令从 Ultralytics 仓库根目录运行，路径按实际实验替换。
 
 ## 检测案例
 
@@ -8,7 +8,7 @@ RT-DETRv2 预测另存为 COCO JSON 时，选择与权重匹配的测试配置�
 
 ```bash
 RT="$HOME/code/github/RT-DETR/rtdetrv2_pytorch"
-python tools/export_rtdetr_predictions.py --repo "$RT" \
+python scripts/export_rtdetr_predictions.py --repo "$RT" \
   --config "$RT/configs/rtdetrv2/rtdetrv2_r18vd_pingwen_test.yml" \
   --checkpoint "$RT/output/rtdetrv2_r18vd_pingwen/best.pth" \
   --device cuda:0 --output runs/rtdetr_test_predictions.json
@@ -21,7 +21,7 @@ python paper/compose_detection_figure.py --input "C:\Users\tankz\Desktop\MCGI-co
 ```
 
 - [重绘框和字号](redraw-detection-labels.md)记录 `paper/redraw_detection_labels.py` 的输入、布局和输出。
-- 已有一张拼图时，`node tools/relabel_qualitative_grid.cjs input.png output.png` 可重排旧版拼图上的显示标签。脚本依赖 Node.js 和 Sharp。
+- 已有一张拼图时，`node scripts/relabel_qualitative_grid.cjs input.png output.png` 可重排旧版拼图上的显示标签。脚本依赖 Node.js 和 Sharp。
 
 ## 热力图
 
@@ -31,16 +31,16 @@ python paper/compose_detection_figure.py --input "C:\Users\tankz\Desktop\MCGI-co
 WEIGHTS=/path/to/best.pt
 IMAGES=/path/to/test/images
 
-python tools/export_fpn_heatmaps.py --model "$WEIGHTS" --source "$IMAGES" \
+python scripts/export_fpn_heatmaps.py --model "$WEIGHTS" --source "$IMAGES" \
   --output runs/heatmaps/fpn --device 0
 
-python tools/export_head_heatmaps.py --model "$WEIGHTS" --source "$IMAGES" \
+python scripts/export_head_heatmaps.py --model "$WEIGHTS" --source "$IMAGES" \
   --output runs/heatmaps/head --device 0 --level fuse
 
-python tools/export_module_heatmaps.py --model "$WEIGHTS" --source "$IMAGES" \
+python scripts/export_module_heatmaps.py --model "$WEIGHTS" --source "$IMAGES" \
   --output runs/heatmaps/module --list-layers
 
-python tools/export_module_heatmaps.py --model "$WEIGHTS" --source "$IMAGES" \
+python scripts/export_module_heatmaps.py --model "$WEIGHTS" --source "$IMAGES" \
   --layer model.4 --output runs/heatmaps/module --device 0
 ```
 
@@ -57,7 +57,7 @@ python paper/plot_annotation_shapes.py --labels "C:\path\to\dataset\labels" --fo
 
 python paper/plot_fps_accuracy.py --unlabeled --output runs/figures/fps_accuracy_unlabeled
 
-python tools/plot_efficiency_tradeoff.py --input tools/efficiency_results.csv --output runs/figures/efficiency_tradeoff.svg
+python scripts/plot_efficiency_tradeoff.py --input scripts/efficiency_results.csv --output runs/figures/efficiency_tradeoff.svg
 ```
 
 `plot_fps_accuracy.py` 从稿件表格取值，`--manuscript` 可指定数据来源。`--unlabeled` 便于手工标注，使用新的 `--output` 路径可保留稿件中的现有原图。`plot_efficiency_tradeoff.py` 从 CSV 生成精度、参数量、运算量和速度的对比图，`--model-labels` 可显示模型名。
@@ -69,7 +69,7 @@ python tools/plot_efficiency_tradeoff.py --input tools/efficiency_results.csv --
 | `python paper/make_figures.py` | 生成 `paper/figures/tradeoff.*` |
 | `python paper/make_bubble_figure.py` | 生成 `paper/figures/efficiency_bubble.*` |
 | `python paper/make_efficiency_3d.py` | 生成 `paper/figures/efficiency_3d.*` |
-| `python paper/draw_axis_gate_modules.py` | 重绘 MCE/GIU 结构图，见 [结构图说明](axis-gate-module-figures.md) |
+| `python paper/draw_axis_gate_modules.py` | 在 `paper/figures/` 生成轴向、门控上采样和有界轴向结构图的 SVG 与 PNG |
 | `python paper/JIOT_draft/scripts/draw_ribbon_cell_detail.py` | 重绘 ISA/MPU 模块图 |
 | `python paper/JIOT_draft/scripts/draw_v3_modules.py` | 重绘 JIOT 第三版模块图 |
 

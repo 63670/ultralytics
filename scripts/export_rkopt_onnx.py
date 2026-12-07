@@ -8,7 +8,7 @@ import json
 import sys
 from pathlib import Path
 
-# Prefer this checkout, including its custom modules, when called as python tools/export_rkopt_onnx.py.
+# Prefer this checkout, including its custom modules, when called as python scripts/export_rkopt_onnx.py.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
@@ -57,7 +57,7 @@ def main() -> None:
     for item in info["outputs"]:
         print(f"  {item['name']}: {item['shape']}")
     print(f"Saved output contract: {report}")
-    print("Convert with the same RKNN settings as the baseline, then use tools/benchmark_rknn.py on the .rknn file.")
+    print("Convert with the same RKNN settings as the baseline, then use scripts/benchmark_rknn.py on the .rknn file.")
 
 
 if __name__ == "__main__":

@@ -29,7 +29,7 @@ MODEL_COLORS = {
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, default=Path("tools/efficiency_results.csv"))
+    parser.add_argument("--input", type=Path, default=Path("scripts/efficiency_results.csv"))
     parser.add_argument("--output", type=Path,
                         default=Path("runs/figures/efficiency_tradeoff.svg"))
     parser.add_argument("--dpi", type=int, default=600)

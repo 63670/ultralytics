@@ -48,7 +48,7 @@ bash scripts/run_experiment.sh --device 0 --data "$DATA" --seeds 0,6,14 \
 
 默认训练输入为 640、batch 16、最多 300 轮、早停 patience 80。需要覆盖时，在实验名后追加 `imgsz=640 batch=16 epochs=300` 等训练参数。`DATA_YAML` 可设置默认数据集，`RUNS_DIR` 可覆盖输出根目录。
 
-指定种子时，每次训练写入 `runs/detect/<实验名>/<种子>/`。脚本在训练结束后用验证集选择的 `weights/best.pt` 跑 `split=test`，并写入 `test_metrics.log` 和 `test/`。测试成功后，仅保留本次训练的 `best.pt`。同一个实验目录已存在时，脚本会拒绝覆盖。论文跨框架对比请用 [统一 COCO 评估](../tools/evaluate_detection_metrics.md#论文统一评估口径) 重新统计。
+指定种子时，每次训练写入 `runs/detect/<实验名>/<种子>/`。脚本在训练结束后用验证集选择的 `weights/best.pt` 跑 `split=test`，并写入 `test_metrics.log` 和 `test/`。测试成功后，仅保留本次训练的 `best.pt`。同一个实验目录已存在时，脚本会拒绝覆盖。论文跨框架对比请用 [统一 COCO 评估](evaluate_detection_metrics.md#论文统一评估口径) 重新统计。
 
 ### 已训练权重单独测试
 
@@ -84,7 +84,7 @@ CUDA_VISIBLE_DEVICES=0 python tools/train.py configs/pingwen/faster_rcnn_r50_300
   --work-dir work_dirs/pingwen/faster_rcnn_r50/seed_0 --resume
 ```
 
-只复测已有权重时，可直接运行 `tools/test.py <配置.py> <权重.pth>`，或用 [统一评估脚本](../tools/evaluate_detection_metrics.md#同时计算指标和绘图) 生成逐类和总体 TSV。
+只复测已有权重时，可直接运行 `tools/test.py <配置.py> <权重.pth>`，或用 [统一评估脚本](evaluate_detection_metrics.md#同时计算指标和绘图) 生成逐类和总体 TSV。
 
 ## RT-DETRv2
 
@@ -111,10 +111,45 @@ python tools/run_experiment.py "$TRAIN" --test-config "$TEST" \
 CUDA_VISIBLE_DEVICES=0 python tools/train.py -c "$TEST" -r "$RUN/best.pth" --test-only
 ```
 
-查看逐类 AP 和统一的总体 P/R 时，使用[统一评估脚本](../tools/evaluate_detection_metrics.md#同时计算指标和绘图)。
+查看逐类 AP 和统一的总体 P/R 时，使用[统一评估脚本](evaluate_detection_metrics.md#同时计算指标和绘图)。
 
 ## MCGI 专用复现工具
 
-新训练沿用 [run_experiment.sh](run_experiment.sh)。历史 CA、双线性和 CARAFE 对照实验可用 `python tools/run_mcgi_targeted.py --variant ca --seeds 0 1 2 --device 0`。将 `ca` 换成 `bilinear` 或 `carafe` 可运行对应变体，`references` 复评历史权重，`summarize` 汇总结果。默认输出到 `runs/detect/targeted-mcgi-isolated`。`python tools/run_mcgi_targeted_queue.py` 是历史双 GPU 固定队列，默认调度 GPU 0 和 1。
+新训练沿用 [run_experiment.sh](run_experiment.sh)。历史 CA、双线性和 CARAFE 对照实验可用 `python scripts/run_mcgi_targeted.py --variant ca --seeds 0 1 2 --device 0`。将 `ca` 换成 `bilinear` 或 `carafe` 可运行对应变体，`references` 复评历史权重，`summarize` 汇总结果。默认输出到 `runs/detect/targeted-mcgi-isolated`。`python scripts/run_mcgi_targeted_queue.py` 是历史双 GPU 固定队列，默认调度 GPU 0 和 1。
 
-对照组和历史权重见 [MCGI 模块对照](mcgi-targeted-comparisons.md)及 [MCE/GIU 消融](axis-gate-ablation.md)。
+CA、双线性、CARAFE 及其他参考模块的复跑命令见 [MCGI 模块对照](mcgi-targeted-comparisons.md)。
+
+## 复跑早期消融配置
+
+以下配置均位于 `ultralytics/cfg/models/v8/`。将表中的文件名和运行目录代入 [Ultralytics 训练命令](#ultralytics)。
+
+| 实验 | 配置文件 | 运行目录示例 |
+| --- | --- | --- |
+| YOLOv8n 基线 | `yolov8n.yaml` | `ablation-axis-gate/baseline` |
+| MCE 单模块 | `yolov8n-fabric-axis-residual.yaml` | `ablation-axis-gate/axis-only` |
+| GIU 单模块 | `yolov8n-fabric-interp.yaml` | `ablation-axis-gate/gate-only` |
+| MCE + GIU | `yolov8n-fabric-axis-interp.yaml` | `ablation-axis-gate/axis-gate` |
+| 双处 CAFR-Lite | `yolov8n-fabric-axis-cafr-lite.yaml` | `fabric-stability/lite` |
+| 仅 P5→P4 CAFR-Lite | `yolov8n-fabric-axis-cafr-lite-p4.yaml` | `fabric-stability/lite-p4` |
+| 有界轴向 + CAFR-Lite | `yolov8n-fabric-axis-bounded-cafr-lite.yaml` | `fabric-stability/bounded-cafr` |
+| 有界轴向 + GIU | `yolov8n-fabric-axis-bounded-interp.yaml` | `fabric-stability/bounded-interp` |
+| Phase + 融合后 Sobel | `yolov8n-fabric-phase-sobel-neck.yaml` | `phase-sobel-neck-v2` |
+| Phase + 主干 P3 Sobel | `yolov8n-fabric-sobel-p3-phase.yaml` | `sobel-p3-phase-control-v2` |
+
+复现 MCE/GIU 的五种子设置时使用 `--seeds 0,1,2,3,4`，并在训练命令后追加 `pretrained=yolov8n.pt optimizer=auto deterministic=True mosaic=1.0 scale=0.5 close_mosaic=10`。Phase/Sobel v2 同样用五个种子，并指定 `workers=4`。
+
+单独复跑 CAFR-Lite 的训练配方时，可将 `cfg` 换成 `fabric-stability-schedule.yaml` 或 `fabric-stability-geometry.yaml`，并给各配方使用独立的 `name`。
+
+```bash
+yolo detect train \
+  cfg=ultralytics/cfg/experiments/fabric-stability-geometry.yaml \
+  model=ultralytics/cfg/models/v8/yolov8n-fabric-axis-cafr-lite.yaml \
+  pretrained=yolov8n.pt data="$DATA" seed=0 device=0 \
+  project="$PWD/runs/fabric-stability" name=lite-geometry-s0
+```
+
+需要查看已完成消融的测试日志时，可运行下列命令。
+
+```bash
+find runs/detect/ablation-axis-gate -name test_metrics.log -print -exec cat {} \;
+```

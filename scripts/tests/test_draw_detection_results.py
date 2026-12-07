@@ -14,11 +14,11 @@ from unittest.mock import Mock, patch
 import yaml
 from PIL import Image
 
-from tools.evaluate_detection_metrics import align_yolo_val_predictions, append_efficiency_metrics
-from tools.evaluate_detection_metrics import draw_main as main
-from tools.evaluate_detection_metrics import main as evaluate
-from tools.evaluate_detection_metrics import native_predictions, parse_args
-from tools.export_detection_comparison import draw
+from scripts.evaluate_detection_metrics import align_yolo_val_predictions, append_efficiency_metrics
+from scripts.evaluate_detection_metrics import draw_main as main
+from scripts.evaluate_detection_metrics import main as evaluate
+from scripts.evaluate_detection_metrics import native_predictions, parse_args
+from scripts.export_detection_comparison import draw
 
 
 class DrawDetectionResultsTests(unittest.TestCase):
@@ -50,7 +50,7 @@ class DrawDetectionResultsTests(unittest.TestCase):
         records = [{"class_id": 0, "xyxy": [15, 25, 65, 55], "score": 0.8}]
         predictor = Mock(return_value=records)
         with contextlib.redirect_stdout(io.StringIO()):
-            with patch("tools.evaluate_detection_metrics.build_ultralytics_predictor", return_value=(predictor, ["defect"])):
+            with patch("scripts.evaluate_detection_metrics.build_ultralytics_predictor", return_value=(predictor, ["defect"])):
                 self.assertEqual(main(["--weights", str(weights), *self.common]), 0)
         output = weights.parent.parent / "detection-results"
         rendered = sorted(path for path in output.rglob("*") if path.is_file())
@@ -77,7 +77,7 @@ class DrawDetectionResultsTests(unittest.TestCase):
         args = ["--baselines", "--manifest", str(manifest), "--output", str(output), *self.common]
         predictor = Mock(return_value=[])
         with contextlib.redirect_stdout(io.StringIO()):
-            with patch("tools.evaluate_detection_metrics.build_predictor", return_value=(predictor, "mock")) as build:
+            with patch("scripts.evaluate_detection_metrics.build_predictor", return_value=(predictor, "mock")) as build:
                 self.assertEqual(main(args), 0)
                 self.assertEqual(main(args), 0)
                 build.assert_called_once()
@@ -104,7 +104,7 @@ class DrawDetectionResultsTests(unittest.TestCase):
         }), encoding="utf-8")
         output = self.root / "results"
         with contextlib.redirect_stdout(io.StringIO()):
-            with patch("tools.evaluate_detection_metrics.subprocess.run", return_value=Mock(returncode=0)) as run:
+            with patch("scripts.evaluate_detection_metrics.subprocess.run", return_value=Mock(returncode=0)) as run:
                 self.assertEqual(main([
                     "--baselines", "--gt", "--manifest", str(manifest), "--output", str(output),
                     "--backend-env", "mmdet=mmdet", "--backend-env", "rtdetrv2=rtdetr", "--overwrite",
@@ -125,7 +125,7 @@ class DrawDetectionResultsTests(unittest.TestCase):
         output = self.root / "results"
         args = ["--gt", "--output", str(output), "--manifest", str(self.root / "unused.json"), *self.common]
         with contextlib.redirect_stdout(io.StringIO()):
-            with patch("tools.evaluate_detection_metrics.draw", wraps=draw) as renderer:
+            with patch("scripts.evaluate_detection_metrics.draw", wraps=draw) as renderer:
                 self.assertEqual(main(args), 0)
                 self.assertEqual(main(args), 0)
         self.assertEqual(renderer.call_count, 3)
@@ -236,7 +236,7 @@ class DrawDetectionResultsTests(unittest.TestCase):
             "parameters_after_conversion": 3023329, "forward_flops": 8200000000, "fps": 454.0, "device_name": "GPU",
         }
         with contextlib.redirect_stdout(io.StringIO()):
-            with patch("tools.benchmark_torch_fps.benchmark_forward", return_value=result) as benchmark:
+            with patch("scripts.benchmark_torch_fps.benchmark_forward", return_value=result) as benchmark:
                 append_efficiency_metrics(rows, args, truth)
         benchmark_args, paths = benchmark.call_args.args
         self.assertEqual((benchmark_args.device, benchmark_args.imgsz, benchmark_args.num_classes), ("0", 640, 2))
@@ -322,7 +322,7 @@ class DrawDetectionResultsTests(unittest.TestCase):
         output = self.root / "overlays"
         metrics = self.root / "metrics.tsv"
         with contextlib.redirect_stdout(io.StringIO()):
-            with patch("tools.evaluate_detection_metrics.ultralytics_predictions", return_value=predictions) as predict:
+            with patch("scripts.evaluate_detection_metrics.ultralytics_predictions", return_value=predictions) as predict:
                 self.assertEqual(evaluate([
                     "--backend", "ultralytics", "--checkpoint", str(weights), "--ann-file", str(annotation),
                     "--img-folder", str(self.dataset), "--device", "cpu", "--output", str(metrics),
