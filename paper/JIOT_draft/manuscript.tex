@@ -39,7 +39,7 @@ Circular knitting, fabric defect detection, on-machine inspection, directional c
 \markboth{IEEE INTERNET OF THINGS JOURNAL}{}
 
 \section{Introduction}
-\IEEEPARstart{T}{he} global textile industry generates millions of tonnes of waste annually, with a substantial portion originating from production defects before the fabric even reaches the consumer. As the predominant production equipment in this sector, the large circular knitting machine serves as the backbone of modern fabric manufacturing, producing a vast majority of knitted fabrics for apparel and home textiles. However, the high-speed and continuous nature of this equipment amplifies the impact of production anomalies. A persistent needle or yarn fault can propagate rapidly, leaving repetitive defects such as vertical lines or holes in successive courses until discovered by an inspection worker. If the operator only identifies these defects when the fabric roll is inspected downstream, the material knitted in the intervening period may already require downgrading or disposal. \textbf{To prevent such delayed losses, it is critical to shift the inspection process from downstream quality control to real-time monitoring during fabric formation.}
+\IEEEPARstart{T}{he} global textile industry generates millions of tonnes of waste annually, with a substantial portion originating from production defects before the fabric even reaches the consumer. As the predominant production equipment in this sector, the large circular knitting machine serves as the backbone of modern fabric manufacturing, producing a vast majority of knitted fabrics for apparel and home textiles. However, the high-speed and continuous nature of this equipment amplifies the impact of production anomalies. A persistent needle or yarn fault can propagate rapidly, leaving repetitive defects such as vertical lines or holes in successive courses until discovered by an inspection worker. If the operator only identifies these defects when the fabric roll is inspected downstream, the material knitted in the intervening period may already require downgrading or disposal. To prevent such delayed losses, it is critical to shift the inspection process from downstream quality control to real-time monitoring during fabric formation.
 
 Real-time online inspection imposes stringent latency requirements, as any delay in defect recognition allows the continuous propagation of fabric flaws. To meet this real-time demand, we design and implement an edge-based inspection system that processes data locally on the production line. Our system employs a motion sensor to trigger image acquisition in sync with the machine's operational cycle, capturing fabric images under dedicated LED illumination. These frames are then transmitted via Ethernet to an RK3588 edge computing unit for real-time processing. A local controller interfaces directly with the knitting machine to enable immediate intervention, while a reporting channel simultaneously provides defect images for operator review. However, the effectiveness of this system hinges on a critical algorithmic prerequisite: the detector's ability to accurately localize visible defects within the acquired frames.
 
@@ -47,9 +47,9 @@ Horizontal and vertical defects can extend across a substantial part of a frame 
 
 We propose SAMP-YOLO with directional contrast convolution (DCC) in the backbone and mean-preserving upsampling (MPU) in the top-down feature pyramid. DCC pools along the direction of each trace and uses a rectangular depthwise kernel to jointly represent the central strip and its two flanks. The horizontal and vertical branches retain spatial resolution across the short dimension of each trace. MPU introduces local variation from aligned lateral features to distinguish positions on opposite sides of a narrow trace or hole boundary. The injected corrections sum to zero within each upsampled region, so local averaging recovers the original coarse response. SAMP-YOLO obtains 97.41\% mAP@50 and 65.52\% mAP@50:95 on the self-collected test set, and reaches 39.106 FPS in RKNN model inference on the RK3588.
 
-The work makes three contributions.
+The main contributions of this paper are as follows:
 \begin{itemize}
-\item We develop and install an on-machine vision inspection system for circular knitting. The system integrates motion-triggered imaging with LED illumination, Ethernet image transfer to an RK3588 edge processor, local machine control, and remote defect-event reporting for operator review.
+\item We develop an on-machine vision inspection system for circular knitting. The system integrates motion-triggered imaging with LED illumination, Ethernet image transfer to an RK3588 edge processor, local machine control, and remote defect-event reporting for operator review.
 \item We propose SAMP-YOLO for fabric defect detection. DCC uses separate depthwise branches to model horizontal and vertical traces in the backbone. MPU refines the responses near defect boundaries with lateral detail while preserving coarse-scale averages.
 \item We evaluate detection accuracy on production-line images and compare RKNN inference with YOLOv8n on the RK3588. The board evaluation reports the accuracy gains and the associated inference cost.
 \end{itemize}
@@ -140,7 +140,7 @@ F_{\mathrm{out}}=F+\operatorname{Conv}_{1\times1}
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.64\textwidth]{ISA+CDU.png}
+\includegraphics[width=\textwidth]{ISA+CDU.png}
 \caption{ISA of the reference variant (left) and MPU shared by both models (right, labeled CDU).}
 \label{fig:isa-cdu}
 \end{figure*}
