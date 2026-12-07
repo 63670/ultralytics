@@ -1,6 +1,6 @@
 # 论文图表
 
-检测框全量导出、指标和本地筛图见[检测指标与结果图](detection-comparison.md)。以下命令从 Ultralytics 仓库根目录运行，路径按实际实验替换。
+检测框全量导出和指标见 [评估脚本用法](../tools/evaluate_detection_metrics.md)，本地筛图见 [复制脚本用法](../tools/copy_selected_detection_results.md)。以下命令从 Ultralytics 仓库根目录运行，路径按实际实验替换。
 
 ## 检测案例
 

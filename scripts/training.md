@@ -48,7 +48,7 @@ bash scripts/run_experiment.sh --device 0 --data "$DATA" --seeds 0,6,14 \
 
 默认训练输入为 640、batch 16、最多 300 轮、早停 patience 80。需要覆盖时，在实验名后追加 `imgsz=640 batch=16 epochs=300` 等训练参数。`DATA_YAML` 可设置默认数据集，`RUNS_DIR` 可覆盖输出根目录。
 
-指定种子时，每次训练写入 `runs/detect/<实验名>/<种子>/`。脚本在训练结束后用验证集选择的 `weights/best.pt` 跑 `split=test`，并写入 `test_metrics.log` 和 `test/`。测试成功后，仅保留本次训练的 `best.pt`。同一个实验目录已存在时，脚本会拒绝覆盖。论文跨框架对比请用 [统一 COCO 评估](detection-comparison.md#论文统一评估口径) 重新统计。
+指定种子时，每次训练写入 `runs/detect/<实验名>/<种子>/`。脚本在训练结束后用验证集选择的 `weights/best.pt` 跑 `split=test`，并写入 `test_metrics.log` 和 `test/`。测试成功后，仅保留本次训练的 `best.pt`。同一个实验目录已存在时，脚本会拒绝覆盖。论文跨框架对比请用 [统一 COCO 评估](../tools/evaluate_detection_metrics.md#论文统一评估口径) 重新统计。
 
 ### 已训练权重单独测试
 
@@ -84,7 +84,7 @@ CUDA_VISIBLE_DEVICES=0 python tools/train.py configs/pingwen/faster_rcnn_r50_300
   --work-dir work_dirs/pingwen/faster_rcnn_r50/seed_0 --resume
 ```
 
-只复测已有权重时，可直接运行 `tools/test.py <配置.py> <权重.pth>`，或用 [统一评估脚本](detection-comparison.md#同时计算指标和绘图) 生成逐类和总体 TSV。
+只复测已有权重时，可直接运行 `tools/test.py <配置.py> <权重.pth>`，或用 [统一评估脚本](../tools/evaluate_detection_metrics.md#同时计算指标和绘图) 生成逐类和总体 TSV。
 
 ## RT-DETRv2
 
@@ -111,7 +111,7 @@ python tools/run_experiment.py "$TRAIN" --test-config "$TEST" \
 CUDA_VISIBLE_DEVICES=0 python tools/train.py -c "$TEST" -r "$RUN/best.pth" --test-only
 ```
 
-查看逐类 AP 和统一的总体 P/R 时，使用[统一评估脚本](detection-comparison.md#同时计算指标和绘图)。
+查看逐类 AP 和统一的总体 P/R 时，使用[统一评估脚本](../tools/evaluate_detection_metrics.md#同时计算指标和绘图)。
 
 ## MCGI 专用复现工具
 

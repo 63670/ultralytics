@@ -1,14 +1,14 @@
 # 项目脚本用法
 
-项目自用的实验和论文脚本从这里查找。文档集中在 `scripts/`，命令仍使用各脚本的实际路径。服务器示例用 Bash，本地 Windows 示例用 PowerShell。各页标出了需要进入其他仓库执行的命令。
+项目自用的实验和论文脚本从这里查找。按任务查找入口，评估和筛图的用法与各自脚本放在同一目录。服务器示例用 Bash，本地 Windows 示例用 PowerShell。各页标出了需要进入其他仓库执行的命令。
 
 | 要做什么 | 查阅 |
 | --- | --- |
 | 划分数据集、转换 YOLO / COCO / RT-DETRv2 格式、提取测试子集 | [数据准备](datasets.md) |
 | 训练 YOLO 基线、自研模型和消融，训练 MMDetection 与 RT-DETRv2 | [训练与消融](training.md) |
-| 已有权重跑测试集，输出总体和逐类 AP、P/R、参数量、GFLOPs 和 FPS | [测试集指标](detection-comparison.md#同时计算指标和绘图) |
-| 用权重画全量检测框、基线结果及 GT | [只绘图](detection-comparison.md#只绘图) |
-| 本地按手选样例复制其他模型的同名图片 | [Windows 本地收集检测对比图](detection-comparison.md#在-windows-本地收集检测对比图) |
+| 已有权重跑测试集，输出总体和逐类 AP、P/R、参数量、GFLOPs 和 FPS | [测试集指标](../tools/evaluate_detection_metrics.md#同时计算指标和绘图) |
+| 用权重画全量检测框、基线结果及 GT | [只绘图](../tools/evaluate_detection_metrics.md#只绘图) |
+| 本地按手选样例复制其他模型的同名图片 | [Windows 本地收集检测对比图](../tools/copy_selected_detection_results.md) |
 | 导出预测 JSON、拼接论文检测案例、绘制热力图、散点图和结构图 | [论文图表](paper-figures.md) |
 | 单独复测 GPU 模型前向 FPS | [RTX 3090 测速](torch-fps-comparison.md) |
 | 导出 RKOPT ONNX、转换 INT8 RKNN、在板端评估精度 | [RKNN 转换与测试流程](rk3566-rknn-accuracy.md) |
