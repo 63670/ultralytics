@@ -13,7 +13,7 @@ from scripts.export_detection_comparison import class_mapping, gt_boxes, main, p
 
 
 class DetectionComparisonTests(unittest.TestCase):
-    def test_bdfd_alias_exports_gt_from_valid_without_a_manifest(self):
+    def test_bdfd_alias_exports_gt_from_valid(self):
         with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()):
             root = Path(temp)
             dataset = root / "datasets" / "BDFD9_v3"
@@ -25,10 +25,12 @@ class DetectionComparisonTests(unittest.TestCase):
             Image.new("RGB", (120, 80), "white").save(images / "one.jpg")
             (labels / "one.txt").write_text("8 .5 .5 .4 .2\n", encoding="utf-8")
             output = root / "results"
-            with patch("pathlib.Path.home", return_value=root):
-                common = ["--dataset", "BDFD9_v3", "--splits", "val", "--results-dir", str(output)]
+            with (patch("pathlib.Path.home", return_value=root),
+                  patch("scripts.export_detection_comparison.RESULTS_ROOT", output)):
+                common = ["--dataset", "BDFD9_v3", "--splits", "val"]
                 self.assertEqual(main(["--backend", "gt", *common]), 0)
                 self.assertEqual(main(["--backend", "compose", "--models", "GT", *common]), 0)
+            output = output / "bdfd9_v3"
             gt = json.loads((output / "GT" / "val" / "one.jpg.json").read_text())
             self.assertEqual(gt["detections"][0]["class_id"], 8)
             self.assertTrue((output / "comparison" / "val" / "one.jpg.png").is_file())
@@ -76,14 +78,14 @@ class DetectionComparisonTests(unittest.TestCase):
                 (labels/"one.txt").write_text("0 .5 .5 .4 .2\n")
             weights = root/"fake.pt"
             weights.write_bytes(b"fake checkpoint")
-            manifest = root/"models.json"
-            manifest.write_text(json.dumps({"classes": ["row", "col", "hole"], "models": [
-                {"name": "Empty", "backend": "ultralytics", "weights": str(weights)}]}))
-            common = ["--dataset", str(dataset), "--output", str(output), "--manifest", str(manifest)]
-            main(["--backend", "gt"]+common)
+            (dataset/"data.yaml").write_text("names: [row, col, hole]\n", encoding="utf-8")
+            common = ["--dataset", str(dataset), "--output", str(output)]
+            model = ["--weights", str(weights), "--name", "Empty"]
+            columns = ["--models", "GT", "Empty"]
+            main(["--backend", "gt"] + common)
             with patch("scripts.export_detection_comparison.build_predictor", return_value=(lambda _: [], "fake")):
-                main(["--backend", "ultralytics"]+common)
-            main(["--backend", "compose", "--panel-width", "120"]+common)
+                main(["--backend", "ultralytics"] + model + common)
+            main(["--backend", "compose", "--panel-width", "120"] + columns + common)
             for split in ("train", "val", "test"):
                 self.assertTrue((output/"Empty"/split/"one.jpg.png").is_file())
                 data = json.loads((output/"Empty"/split/"one.jpg.json").read_text())
@@ -93,13 +95,13 @@ class DetectionComparisonTests(unittest.TestCase):
             overlay = output/"Empty"/"test"/"one.jpg.png"
             Image.new("RGB", (120, 80), "white").save(overlay)
             with self.assertRaisesRegex(ValueError, "Overlay changed after export"):
-                main(["--backend", "compose", "--splits", "test"]+common)
+                main(["--backend", "compose", "--splits", "test"] + columns + common)
             overlay.unlink()
             with self.assertRaises(FileNotFoundError):
-                main(["--backend", "compose", "--splits", "test"]+common)
+                main(["--backend", "compose", "--splits", "test"] + columns + common)
             Image.new("RGB", (120, 80), "white").save(dataset/"images"/"train"/"one.jpg")
             with self.assertRaises(ValueError):
-                main(["--backend", "compose", "--splits", "train"]+common)
+                main(["--backend", "compose", "--splits", "train"] + columns + common)
 
 
 if __name__ == "__main__":

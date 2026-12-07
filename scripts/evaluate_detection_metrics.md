@@ -1,8 +1,6 @@
 # evaluate_detection_metrics.py 用法
 
-同一个脚本负责测试集评估、GPU FPS 和检测图。`--results-dir` 指向直接存放 `GT/` 和各模型文件夹的目录。用 `--name` 让同一个模型的指标和预测图归入同一个子目录。数据集名可写 `pingwen`、`bdfd9_v3`，也可传对应格式的数据集根目录。
-
-省略 `--results-dir` 时，自采集数据用 `runs/detection-results/`，BDFD9_v3 用 `runs/detection-results-bdfd9_v3/`。为不同数据集指定各自的结果目录，可以避免同名模型和图片相互覆盖。
+同一个脚本负责测试集评估、GPU FPS 和检测图。默认在 `runs/detection-results/<数据集名>/` 下直接创建 `GT/` 和各模型目录。用 `--name` 给模型目录命名，评估和绘图使用同一个名字，就会写到同一个模型目录。
 
 ## 同时计算指标和绘图
 
@@ -14,7 +12,7 @@ cd ~/code/github/ultralytics
 
 python scripts/evaluate_detection_metrics.py --dataset bdfd9_v3 \
   --weights runs/detect/BDFD9_v3/mcgi/14/weights/best.pt \
-  --name MCGI --device 0 --results-dir runs/detection-results-bdfd9_v3
+  --name MCGI --device 0
 ```
 
 MMDetection 和 RT-DETRv2 同样用数据集加权重。在对应仓库和环境里用绝对路径调用本脚本。
@@ -51,43 +49,42 @@ python scripts/evaluate_detection_metrics.py --dataset bdfd9_v3 \
 `draw` 从 YOLO 数据读取类别名与图片，支持 `images/train` 和 `train/images` 两种布局。BDFD9_v3 的 `valid` 在输出中统一为 `val`。默认遍历训练、验证和测试集，可加 `--splits test` 只画测试集。每个样本保存一张原分辨率 PNG。
 
 ```bash
-RESULTS=runs/detection-results-bdfd9_v3
+# 只画 GT，执行一次即可
+python scripts/evaluate_detection_metrics.py draw --dataset bdfd9_v3 --gt
 
-# 自己的模型
+# 绘制自己的 YOLO 模型，基线也用同样的命令，换权重和名字
 python scripts/evaluate_detection_metrics.py draw --dataset bdfd9_v3 \
-  --weights runs/detect/BDFD9_v3/mcgi/14/weights/best.pt --name MCGI --results-dir "$RESULTS"
-
-# 批量绘制指定基线，按需附加 --backend-env mmdet=mmdet --backend-env rtdetrv2=rtdetr
-python scripts/evaluate_detection_metrics.py draw --dataset bdfd9_v3 \
-  --baselines --manifest /path/to/bdfd9_baselines.json --gt --device 0 --results-dir "$RESULTS"
-
-# 也可单独画 GT
-python scripts/evaluate_detection_metrics.py draw --dataset bdfd9_v3 +  --gt --results-dir "$RESULTS"
+  --backend ultralytics --weights runs/detect/BDFD9_v3/mcgi/14/weights/best.pt --name MCGI
 ```
 
-`--manifest` 中填该数据集上训练好的模型。示例：
+MMDetection 和 RT-DETRv2 在对应的环境中运行。如果从各自的仓库调用，使用评估脚本的绝对路径。
 
-```json
-{
-  "models": [
-    {"name": "YOLOv8n", "backend": "ultralytics", "weights": "/path/to/yolov8n/weights/best.pt"},
-    {"name": "DETR-R50", "backend": "mmdet", "weights": "/path/to/best.pth", "config": "/path/to/detr.py"}
-  ]
-}
+```bash
+# 在 MMDetection 仓库根目录
+EVAL="$HOME/code/github/ultralytics/scripts/evaluate_detection_metrics.py"
+python "$EVAL" draw --dataset bdfd9_v3 --backend mmdet \
+  --weights work_dirs/bdfd9_v3/detr_r50/seed_0/best_coco_bbox_mAP_epoch_278.pth --name DETR-R50
+
+# 在 RT-DETR/rtdetrv2_pytorch 仓库根目录
+EVAL="$HOME/code/github/ultralytics/scripts/evaluate_detection_metrics.py"
+python "$EVAL" draw --dataset pingwen --backend rtdetrv2 \
+  --weights output/rtdetrv2_r18vd_pingwen/best.pth --name RT-DETR-R18
 ```
 
-RT-DETRv2 项另填 `repo` 和 `config`。其类顺序与数据集不同时填 `class_names`。可用 `--backend` 只处理一个框架。基线和 GT 会复用已有 PNG；换权重或绘图设置后使用新名称、结果根目录或 `--overwrite`。
+复测 BDFD9_v3 的 RT-DETRv2 时，换成 BDFD9_v3 的权重并用 `--dataset bdfd9_v3`。若找不到训练配置，补上 `--config /path/to/train.yml` 或 `--config /path/to/train.py`。RT-DETRv2 仓库不在默认位置时补上 `--repo /path/to/rtdetrv2_pytorch`。
+
+脚本会跳过已经存在的 PNG，方便续画。更换权重或绘制阈值后，使用新 `--name`，或加 `--overwrite` 重新绘制。也可把 `--gt` 加到任意一条模型命令，同时绘制 GT。
 
 ## 标注与预测并排出图
 
-`compare` 在同一结果目录中保存 PNG 和坐标 JSON，校验源图和导出图后再拼接。GT 导出可直接读取 `data.yaml`，模型导出需要对应数据集的 `--manifest`。直接用 `draw` 即可得到仅包含 PNG 的检测框结果。
+`compare` 在同一结果目录中保存 PNG 和坐标 JSON，校验源图和导出图后再拼接。GT 导出可直接读取 `data.yaml`，导出模型时传权重和后端。直接用 `draw` 即可得到仅包含 PNG 的检测框结果。
 
 ```bash
 python scripts/evaluate_detection_metrics.py compare --dataset bdfd9_v3 \
   --backend gt --splits test
 
 python scripts/evaluate_detection_metrics.py compare --dataset bdfd9_v3 \
-  --backend ultralytics --manifest /path/to/bdfd9_baselines.json --splits test
+  --backend ultralytics --weights /path/to/yolov8n-best.pt --name YOLOv8n --splits test
 
 python scripts/evaluate_detection_metrics.py compare --dataset bdfd9_v3 \
   --backend compose --models GT YOLOv8n --splits test
@@ -96,13 +93,14 @@ python scripts/evaluate_detection_metrics.py compare --dataset bdfd9_v3 \
 ## 输出位置
 
 ```text
-runs/detection-results-bdfd9_v3/
-  GT/{train,val,test}/
-  MCGI/
-    metrics.tsv
-    {train,val,test}/
-  YOLOv8n/{train,val,test}/
-  DETR-R50/{train,val,test}/
+runs/detection-results/
+  bdfd9_v3/
+    GT/{train,val,test}/
+    MCGI/
+      metrics.tsv
+      {train,val,test}/
+    YOLOv8n/{train,val,test}/
+    DETR-R50/{train,val,test}/
 ```
 
 以上目录按实际运行模式生成。加 `--gt` 只需一次，即可将 GT 画到与模型并列的目录。评估加 `--draw` 时会把用于计算 AP 的候选框另存到对应模型的 `overlays/`。运行 `compare --backend compose` 后，拼图在 `comparison/`。`--output` 可覆盖单次操作的精确目标，评估时传 TSV 文件，`draw` 和 `compare` 时传目录。

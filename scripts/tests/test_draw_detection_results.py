@@ -26,6 +26,9 @@ class DrawDetectionResultsTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
+        results_patch = patch("scripts.export_detection_comparison.RESULTS_ROOT", self.root / "results")
+        results_patch.start()
+        self.addCleanup(results_patch.stop)
         self.dataset = self.root / "data"
         for split in ("train", "val", "test"):
             images = self.dataset / "images" / split / "nested"
@@ -51,9 +54,8 @@ class DrawDetectionResultsTests(unittest.TestCase):
         predictor = Mock(return_value=records)
         with contextlib.redirect_stdout(io.StringIO()):
             with patch("scripts.evaluate_detection_metrics.build_ultralytics_predictor", return_value=(predictor, ["defect"])):
-                self.assertEqual(main(["--weights", str(weights), "--name", "Own",
-                                       "--results-dir", str(self.root / "results"), *self.common]), 0)
-        output = self.root / "results" / "Own"
+                self.assertEqual(main(["--weights", str(weights), "--backend", "ultralytics", "--name", "Own", *self.common]), 0)
+        output = self.root / "results" / "data" / "Own"
         rendered = sorted(path for path in output.rglob("*") if path.is_file())
         self.assertEqual(len(rendered), 4)
         self.assertEqual({path.suffix for path in rendered}, {".png"})
@@ -63,68 +65,38 @@ class DrawDetectionResultsTests(unittest.TestCase):
             self.assertEqual(image.getpixel((15, 55)), (255, 68, 68))
         self.assertEqual(predictor.call_count, 4)
 
-    def test_baselines_resume_missing_images_and_exclude_experimental_entries(self):
-        weights = self.root / "baseline.pt"
-        weights.touch()
-        manifest = self.root / "models.json"
-        manifest.write_text(json.dumps({
-            "classes": ["row", "col", "hole"],
-            "models": [
-                {"name": "Public", "backend": "ultralytics", "weights": str(weights)},
-                {"name": "Proposed", "backend": "ultralytics", "baseline": False},
-            ],
-        }), encoding="utf-8")
-        output = self.root / "baselines"
-        args = ["--baselines", "--manifest", str(manifest), "--output", str(output), *self.common]
+    def test_native_checkpoints_draw_to_named_sibling_folders_and_reuse_pngs(self):
+        self.write_ground_truth()
+        output = self.root / "results" / "data"
         predictor = Mock(return_value=[])
+        repo = self.root / "RT-DETR" / "rtdetrv2_pytorch"
+        (repo / "src").mkdir(parents=True)
         with contextlib.redirect_stdout(io.StringIO()):
             with patch("scripts.evaluate_detection_metrics.build_predictor", return_value=(predictor, "mock")) as build:
-                self.assertEqual(main(args), 0)
-                self.assertEqual(main(args), 0)
-                build.assert_called_once()
-                self.assertEqual(predictor.call_count, 3)
-
-                missing = output / "Public" / "val" / "nested" / "one.jpg.png"
-                missing.unlink()
-                self.assertEqual(main(args), 0)
-                self.assertEqual(predictor.call_count, 4)
-                self.assertEqual(main([*args, "--overwrite"]), 0)
-                self.assertEqual(predictor.call_count, 7)
-        rendered = sorted(path for path in output.rglob("*") if path.is_file())
-        self.assertEqual(len(rendered), 3)
-        self.assertEqual({path.suffix for path in rendered}, {".png"})
-        self.assertTrue(missing.is_file())
-        self.assertFalse((output / "Proposed").exists())
-
-    def test_baseline_backends_can_run_in_separate_environments(self):
-        self.write_ground_truth()
-        manifest = self.root / "models.json"
-        manifest.write_text(json.dumps({
-            "classes": ["row"],
-            "models": [{"name": "DETR", "backend": "mmdet"}, {"name": "RT-DETR", "backend": "rtdetrv2"}],
-        }), encoding="utf-8")
-        output = self.root / "results"
-        with contextlib.redirect_stdout(io.StringIO()):
-            with patch("scripts.evaluate_detection_metrics.subprocess.run", return_value=Mock(returncode=0)) as run:
-                self.assertEqual(main([
-                    "--baselines", "--gt", "--manifest", str(manifest), "--output", str(output),
-                    "--backend-env", "mmdet=mmdet", "--backend-env", "rtdetrv2=rtdetr", "--overwrite",
-                    *self.common,
-                ]), 0)
-        self.assertEqual(run.call_count, 2)
-        for call, backend, environment in zip(run.call_args_list, ("mmdet", "rtdetrv2"), ("mmdet", "rtdetr")):
-            command = call.args[0]
-            self.assertEqual(command[1:6], ["run", "--no-capture-output", "-n", environment, "python"])
-            self.assertEqual(command[command.index("--backend") + 1], backend)
-            self.assertIn("--overwrite", command)
-            self.assertNotIn("--backend-env", command)
-            self.assertNotIn("--gt", command)
+                for backend, name, extension in (("mmdet", "DETR-R50", "py"), ("rtdetrv2", "RT-DETR-R18", "yml")):
+                    run = self.root / name
+                    run.mkdir()
+                    weights, config = run / "best.pth", run / f"config.{extension}"
+                    weights.touch()
+                    config.touch()
+                    args = ["--weights", str(weights), "--name", name, "--backend", backend, "--gt", *self.common]
+                    if backend == "rtdetrv2":
+                        args.extend(["--repo", str(repo)])
+                    self.assertEqual(main(args), 0)
+                    calls = build.call_count
+                    self.assertEqual(main(args), 0)
+                    self.assertEqual(build.call_count, calls)
+                    self.assertEqual(main([*args, "--overwrite"]), 0)
+                    self.assertTrue((output / name / "test" / "nested" / "one.jpg.png").is_file())
+                    self.assertEqual(build.call_args.args[0]["config"], str(config.resolve()))
+                    self.assertEqual(build.call_args.args[0]["backend"], backend)
+        self.assertEqual(predictor.call_count, 12)
         self.assertTrue((output / "GT" / "test" / "nested" / "one.jpg.png").is_file())
 
     def test_ground_truth_uses_dataset_classes_and_only_outputs_pngs(self):
         self.write_ground_truth()
         output = self.root / "results"
-        args = ["--gt", "--output", str(output), "--manifest", str(self.root / "unused.json"), *self.common]
+        args = ["--gt", "--output", str(output), *self.common]
         with contextlib.redirect_stdout(io.StringIO()):
             with patch("scripts.evaluate_detection_metrics.draw", wraps=draw) as renderer:
                 self.assertEqual(main(args), 0)
@@ -167,9 +139,9 @@ class DrawDetectionResultsTests(unittest.TestCase):
             with patch("scripts.evaluate_detection_metrics.build_ultralytics_predictor",
                        return_value=(lambda _: [], ["defect"])):
                 self.assertEqual(evaluate(["draw", "--gt", "--dataset", "bdfd9_v3", "--weights", str(weights),
-                                           "--name", "Ours", "--results-dir", str(output), "--splits", "val"]), 0)
-        self.assertTrue((output / "GT" / "val" / "one.jpg.png").is_file())
-        self.assertTrue((output / "Ours" / "val" / "one.jpg.png").is_file())
+                                           "--name", "Ours", "--splits", "val"]), 0)
+        self.assertTrue((output / "bdfd9_v3" / "GT" / "val" / "one.jpg.png").is_file())
+        self.assertTrue((output / "bdfd9_v3" / "Ours" / "val" / "one.jpg.png").is_file())
 
     def test_named_datasets_select_separate_annotations_configs_and_outputs(self):
         annotations = {}
@@ -192,15 +164,12 @@ class DrawDetectionResultsTests(unittest.TestCase):
                 weights.touch()
                 config.touch()
                 args = parse_args(["--dataset", dataset, "--weights", str(weights), "--draw", "--gt",
-                                   "--results-dir", str(self.root / "results"), "--name", "DETR"])
+                                   "--name", "DETR"])
                 self.assertEqual(args.backend, "mmdet")
                 self.assertEqual(args.config, config)
                 self.assertEqual(args.ann_file, annotations[dataset])
                 self.assertEqual(args.img_folder, annotations[dataset].parent.parent)
-                self.assertEqual(args.output, self.root / "results" / "DETR" / "metrics.tsv")
-                default = parse_args(["--dataset", dataset, "--weights", str(weights), "--name", "DETR"])
-                directory = "detection-results" if dataset == "pingwen" else "detection-results-bdfd9_v3"
-                self.assertEqual(default.output.parent.parent.name, directory)
+                self.assertEqual(args.output, self.root / "results" / dataset / "DETR" / "metrics.tsv")
                 self.assertEqual(args.draw_dir, args.output.parent / "overlays")
 
     def test_rtdetr_r18_uses_zero_based_annotations_and_shared_config(self):

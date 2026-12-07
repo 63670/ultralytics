@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import json
 import os
-import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path, PureWindowsPath
@@ -22,6 +20,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 
 from scripts.export_detection_comparison import (  # noqa: E402
+    BACKENDS,
     SPLITS,
     build_predictor,
     build_ultralytics_predictor,
@@ -32,56 +31,11 @@ from scripts.export_detection_comparison import (  # noqa: E402
     drawing_dataset,
     files,
     gt_boxes,
+    resolve_checkpoint,
+    result_model_name,
     results_directory,
     split_folders,
 )
-
-BACKENDS = ("ultralytics", "mmdet", "rtdetrv2")
-
-
-def model_backend(weights: Path, config: Path | None, repo: Path | None) -> str:
-    """Infer the framework using the checkpoint format and its run files."""
-    if config:
-        if config.suffix.lower() == ".py":
-            return "mmdet"
-        if config.suffix.lower() in (".yml", ".yaml"):
-            return "rtdetrv2"
-    if weights.suffix.lower() == ".pt":
-        return "ultralytics"
-    if weights.suffix.lower() == ".pth":
-        parts = {part.casefold() for part in weights.absolute().parts}
-        if weights.name.startswith("best_coco_bbox_mAP_") or "work_dirs" in parts:
-            return "mmdet"
-        if repo or "rtdetrv2_pytorch" in parts or any(part.startswith("rtdetrv2_") for part in parts):
-            return "rtdetrv2"
-        candidates = {path.suffix for path in weights.parent.iterdir() if path.is_file()}
-        if ".py" in candidates and not candidates.intersection({".yml", ".yaml"}):
-            return "mmdet"
-        if ".py" not in candidates and candidates.intersection({".yml", ".yaml"}):
-            return "rtdetrv2"
-    raise ValueError(f"Cannot identify the model backend for {weights}. Pass --backend or --config.")
-
-
-def model_config(weights: Path, backend: str, repo: Path | None) -> Path:
-    """Prefer the configuration stored with the training checkpoint."""
-    suffixes = (".py",) if backend == "mmdet" else (".yaml", ".yml")
-    candidates = sorted(path for path in weights.parent.iterdir() if path.is_file() and path.suffix in suffixes)
-    matching = [path for path in candidates if path.stem == weights.stem]
-    if len(matching) == 1:
-        return matching[0]
-    if len(candidates) == 1:
-        return candidates[0]
-    # These R18 experiments were trained with the same model config and dataset overrides.
-    if not candidates and backend == "rtdetrv2" and any(
-        part.casefold().startswith("rtdetrv2_r18vd_") for part in weights.absolute().parts
-    ):
-        config = repo / "configs/rtdetrv2/rtdetrv2_r18vd_pingwen.yml"
-        if config.is_file():
-            return config
-    if candidates:
-        raise ValueError(f"Multiple model configs in {weights.parent}. Select one with --config.")
-    raise ValueError(f"No model config found beside {weights}. Pass the training --config.")
-
 
 def dataset_paths(dataset: str, backend: str | None, ann_file: Path | None) -> tuple[str, Path, Path]:
     """Resolve a named dataset or a directory containing COCO test annotations."""
@@ -102,18 +56,6 @@ def dataset_paths(dataset: str, backend: str | None, ann_file: Path | None) -> t
     return name, root, ann_file
 
 
-def result_model_name(source, name=None):
-    """Use an explicit model directory name or derive one from the input path."""
-    if name is not None:
-        if (not name or name in {".", ".."} or name.casefold() in {"gt", "comparison"}
-                or any(char in name for char in '<>:"/\\|?*')):
-            raise ValueError("--name must be a single model directory name other than GT or comparison.")
-        return name
-    run = source.parent.parent if source.parent.name == "weights" else source.parent
-    suffix = hashlib.sha256(os.fsencode(source.resolve())).hexdigest()[:8]
-    return f"{run.name}-{source.stem}-{suffix}"
-
-
 def parse_args(argv=None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -126,9 +68,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     inputs.add_argument("--yolo-val-json", type=Path, help="Existing Ultralytics validation predictions.json.")
     parser.add_argument("--dataset", help="pingwen, bdfd9_v3, or an existing COCO dataset directory.")
     parser.add_argument("--ann-file", type=Path, help="Override the COCO annotation file or select another split.")
-    destination = parser.add_mutually_exclusive_group()
-    destination.add_argument("--output", type=Path, help="Override the metrics TSV path.")
-    destination.add_argument("--results-dir", type=Path, help="Directory containing GT and model folders.")
+    parser.add_argument("--output", type=Path, help="Override the metrics TSV path.")
     parser.add_argument("--name", help="Model directory name within the shared results root.")
     parser.add_argument("--backend", choices=BACKENDS, help="Override framework detection.")
     parser.add_argument("--config", type=Path, help="Model config for RT-DETRv2 or MMDetection.")
@@ -150,15 +90,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     try:
         if args.checkpoint:
             args.checkpoint = args.checkpoint.expanduser()
-            if not args.checkpoint.is_file():
-                raise ValueError(f"Model checkpoint not found: {args.checkpoint}")
-            args.backend = args.backend or model_backend(args.checkpoint, args.config, args.repo)
-            if args.backend == "rtdetrv2":
-                args.repo = args.repo or ROOT.parent / "RT-DETR/rtdetrv2_pytorch"
-                if not (args.repo / "src").is_dir():
-                    raise ValueError("RT-DETRv2 repository not found. Pass --repo pointing to rtdetrv2_pytorch.")
-            if args.backend != "ultralytics":
-                args.config = args.config or model_config(args.checkpoint, args.backend, args.repo)
+            args.backend, args.config, args.repo = resolve_checkpoint(
+                args.checkpoint, args.backend, args.config, args.repo
+            )
         if args.dataset:
             dataset, images, args.ann_file = dataset_paths(args.dataset, args.backend, args.ann_file)
             args.img_folder = args.img_folder or images
@@ -170,7 +104,7 @@ def parse_args(argv=None) -> argparse.Namespace:
             source = args.checkpoint or args.predictions
             name = result_model_name(source, args.name)
             metrics = "metrics.tsv" if args.ann_file.stem == "instances_test2017" else f"metrics-{args.ann_file.stem}.tsv"
-            args.output = results_directory(dataset, args.results_dir) / name / metrics
+            args.output = results_directory(dataset) / name / metrics
             if args.draw and args.draw_dir is None and metrics != "metrics.tsv":
                 args.draw_dir = args.output.with_name(f"overlays-{args.ann_file.stem}")
     except (OSError, ValueError) as error:
@@ -592,105 +526,30 @@ def draw_ground_truth(args):
     print(f"GT: {len(jobs)} images in {output}", flush=True)
 
 
-def draw_baseline(spec, names, args):
-    output = args.output / spec["name"]
-    jobs = image_jobs(args.dataset, output, args.splits)
-    pending = jobs if args.overwrite else [(src, dest) for src, dest in jobs if not dest.is_file()]
-    if pending:
-        for key in ("weights", "config"):
-            if key in spec and not Path(spec[key]).is_file():
-                raise FileNotFoundError(f"{key}: {spec[key]}")
-        print(f"{spec['name']}: drawing {len(pending)} images", flush=True)
-        predictor, _ = build_predictor(spec, names, args)
-        draw_images(pending, lambda source, _size: predictor(source), names, args)
-    print(f"{spec['name']}: {len(jobs)} images in {output}", flush=True)
-
-
-def draw_in_environment(backend, environment, args):
-    command = [
-        os.environ.get("CONDA_EXE") or "conda", "run", "--no-capture-output", "-n", environment, "python",
-        str(Path(__file__).resolve()), "draw", "--baselines", "--backend", backend,
-        "--dataset", str(args.dataset), "--output", str(args.output), "--manifest", str(args.manifest),
-        "--device", args.device, "--imgsz", str(args.imgsz), "--conf", str(args.conf),
-        "--iou", str(args.iou), "--max-det", str(args.max_det),
-        "--splits", *args.splits,
-    ]
-    if args.overwrite:
-        command.append("--overwrite")
-    return subprocess.run(command, check=False).returncode
-
-
-def run_baselines(args, environments, parser):
-    if args.manifest is None:
-        parser.error("Pass --manifest with checkpoints trained on the selected dataset.")
-    try:
-        manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-        class_names = dataset_class_names(args.dataset, manifest.get("classes"))
-    except (OSError, ValueError, yaml.YAMLError) as error:
-        parser.error(str(error))
-    specs = [spec for spec in manifest["models"] if spec.get("baseline", True)]
-    if args.backend:
-        specs = [spec for spec in specs if spec["backend"] == args.backend]
-    names = [spec["name"] for spec in specs]
-    if not specs or len(set(names)) != len(names) or any(Path(n).name != n or n.lower() in {".", "..", "gt"} for n in names):
-        parser.error("Expected at least one baseline with a unique model directory name other than GT.")
-    if any(spec["backend"] not in BACKENDS for spec in specs):
-        parser.error("A baseline uses an unsupported backend.")
-
-    failed = []
-    for backend in BACKENDS:
-        group = [spec for spec in specs if spec["backend"] == backend]
-        if not group:
-            continue
-        if backend in environments:
-            try:
-                if draw_in_environment(backend, environments[backend], args):
-                    failed.append(backend)
-            except OSError as exc:
-                print(f"{backend}: {exc}", file=sys.stderr)
-                failed.append(backend)
-            continue
-        for spec in group:
-            try:
-                draw_baseline(spec, class_names, args)
-            except (ImportError, OSError, RuntimeError, ValueError) as exc:
-                print(f"{spec['name']}: {exc}", file=sys.stderr)
-                failed.append(spec["name"])
-    return failed
-
-
 def draw_main(argv=None):
-    parser = argparse.ArgumentParser(description="Draw PNGs for YOLO weights, public baselines, or ground truth.")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--weights", type=Path, help="Draw all train/val/test images using this local YOLO .pt file.")
-    mode.add_argument("--baselines", action="store_true", help="Draw the public baseline models, reusing completed PNGs.")
+    parser = argparse.ArgumentParser(description="Draw detector predictions and ground truth as PNGs.")
+    parser.add_argument("--weights", type=Path, help="Trained YOLO, MMDetection or RT-DETRv2 checkpoint.")
+    parser.add_argument("--backend", choices=BACKENDS, help="Framework used by the checkpoint.")
+    parser.add_argument("--config", type=Path, help="Training config for MMDetection or RT-DETRv2.")
+    parser.add_argument("--repo", type=Path, help="RT-DETRv2 PyTorch checkout.")
     parser.add_argument("--gt", action="store_true", help="Draw ground truth alongside model results.")
     parser.add_argument("--dataset", default="pingwen", help="pingwen, bdfd9_v3, or a YOLO dataset directory.")
     parser.add_argument("--splits", nargs="+", choices=SPLITS, default=SPLITS)
-    destination = parser.add_mutually_exclusive_group()
-    destination.add_argument("--output", type=Path, help="Exact destination for the rendered PNGs.")
-    destination.add_argument("--results-dir", type=Path, help="Directory containing GT and model folders.")
+    parser.add_argument("--output", type=Path, help="Override the destination for the rendered PNGs.")
     parser.add_argument("--name", help="Model directory name when drawing --weights.")
     parser.add_argument("--device", default="0", help="CUDA index or cpu.")
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--conf", type=float, default=0.25)
     parser.add_argument("--iou", type=float, default=0.7)
     parser.add_argument("--max-det", type=int, default=16)
-    parser.add_argument("--manifest", type=Path, help="Dataset-specific JSON model list for --baselines.")
-    parser.add_argument("--backend", choices=BACKENDS, help="Limit baseline drawing to this framework.")
-    parser.add_argument("--backend-env", action="append", default=[], metavar="BACKEND=ENV",
-                        help="Run a baseline framework in this Conda environment. Repeat as needed.")
-    parser.add_argument("--overwrite", action="store_true", help="Redraw existing baseline or ground-truth PNGs.")
+    parser.add_argument("--overwrite", action="store_true", help="Redraw existing PNGs.")
     parser.set_defaults(line_width=3, font_size=22, hide_labels=False, show_conf=True)
     args = parser.parse_args(argv)
-    if args.weights is None and not (args.baselines or args.gt):
-        parser.error("Choose --weights, --baselines, or --gt.")
-    if not args.baselines and (args.backend or args.backend_env):
-        parser.error("--backend and --backend-env require --baselines.")
-    if args.baselines and (args.manifest is None or not args.manifest.is_file()):
-        parser.error("--baselines requires an existing --manifest for the selected dataset.")
-    if args.name is not None and args.weights is None:
-        parser.error("--name requires --weights.")
+    if args.weights is None:
+        if not args.gt:
+            parser.error("Choose --weights or --gt.")
+        if any(value is not None for value in (args.backend, args.config, args.repo, args.name)):
+            parser.error("--backend, --config, --repo and --name require --weights.")
     if min(args.imgsz, args.max_det) <= 0 or not (0 <= args.conf <= 1 and 0 <= args.iou <= 1):
         parser.error("Image size and max detections must be positive, and thresholds must be in [0, 1].")
 
@@ -698,40 +557,29 @@ def draw_main(argv=None):
     if not args.dataset.is_dir():
         parser.error(f"YOLO dataset directory not found: {args.dataset}")
     explicit_output = args.output
-    args.output = results_directory(dataset, args.output or args.results_dir)
-    if args.weights is not None:
-        args.weights = args.weights.resolve()
-        if args.weights.suffix.lower() != ".pt" or not args.weights.is_file():
-            parser.error(f"Expected a local .pt checkpoint: {args.weights}")
-        try:
-            name = result_model_name(args.weights, args.name)
-        except ValueError as error:
-            parser.error(str(error))
-        output = args.output if explicit_output else args.output / name
-        jobs = image_jobs(args.dataset, output, args.splits)
-        target_names = dataset_class_names(args.dataset) if (args.dataset / "data.yaml").is_file() else None
-        predictor, names = build_ultralytics_predictor(args.weights, args, target_names)
-        print(f"Drawing {len(jobs)} images to {output}", flush=True)
-        draw_images(jobs, lambda source, _size: predictor(source), names, args)
-        print(f"Saved {len(jobs)} images to {output}", flush=True)
-
-    environments = {}
-    for entry in args.backend_env:
-        backend, _, environment = entry.partition("=")
-        if backend not in BACKENDS or not environment or backend in environments:
-            parser.error(f"Expected one BACKEND=ENV entry per framework: {entry}")
-        environments[backend] = environment
-    failed = []
-    if args.gt:
-        try:
+    args.output = args.output.expanduser().resolve() if args.output else results_directory(dataset)
+    try:
+        if args.weights is not None:
+            weights = args.weights.expanduser().resolve()
+            backend, config, repo = resolve_checkpoint(weights, args.backend, args.config, args.repo)
+            name = result_model_name(weights, args.name)
+            output = args.output if explicit_output else args.output / name
+            jobs = image_jobs(args.dataset, output, args.splits)
+            pending = jobs if args.overwrite else [(src, dst) for src, dst in jobs if not dst.is_file()]
+            if pending:
+                names = dataset_class_names(args.dataset) if backend != "ultralytics" or (args.dataset / "data.yaml").is_file() else None
+                if backend == "ultralytics":
+                    predictor, names = build_ultralytics_predictor(weights, args, names)
+                else:
+                    spec = {"backend": backend, "weights": str(weights), "config": str(config), "repo": str(repo)}
+                    predictor, _ = build_predictor(spec, names, args)
+                print(f"Drawing {len(pending)} images to {output}", flush=True)
+                draw_images(pending, lambda src, _size: predictor(src), names, args)
+            print(f"{name}: {len(jobs)} images in {output}", flush=True)
+        if args.gt:
             draw_ground_truth(args)
-        except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
-            print(f"GT: {exc}", file=sys.stderr)
-            failed.append("GT")
-    if args.baselines:
-        failed.extend(run_baselines(args, environments, parser))
-    if failed:
-        print(f"Drawing incomplete: {', '.join(failed)}", file=sys.stderr)
+    except (ImportError, OSError, RuntimeError, TypeError, ValueError, yaml.YAMLError) as error:
+        print(f"Drawing failed: {error}", file=sys.stderr)
         return 1
     return 0
 
