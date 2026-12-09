@@ -22,14 +22,14 @@
 - 2026-11-14 用户要求移除原Section 6.2 Closed-Loop Response Time，暂不报告包含前后处理的实际检测帧率、阶段耗时及闭环响应估算；摘要、引言贡献、评价指标、系统部署概述和结论同步清理相应预告及结论。保留纯模型推理FPS和10 frames/s硬件设计输入，后续章节及公式由LaTeX自动顺延，不自动恢复已删内容。
 - 本系统统一使用 rotation-activated detection：霍尔传感器仅检测织机运行状态并激活检测流程，不负责逐帧触发相机采集或曝光；启动后相机连续采集、边缘端持续推理，检测到瑕疵后下发停机命令。摘要、引言、贡献点、系统总览及结论保持一致；相关工作中其他系统的encoder-based synchronization不据此改写。
 - 参考模块横向对比按用户要求暂不纳入投稿正文，已移除原tab:context-comparison、tab:upsampling-comparison及对应分析；仅保留检测器对比和四组组件消融。原始结果reference-module-results.json、模块代码、配置和实验命令保留，只有用户后续明确要求时才恢复或补做，不在正文写后续补实验占位。恢复时MCE应复用真实组件消融结果（P=93.6%、R=87.8%、mAP@50=93.9%、mAP@50:95=63.6%，来源为已核实的axis-only/4/test_metrics.log），不得误用另一轮88.5/56.3结果；不自动启动训练。
-- 总体消融、分类别AP和复杂度合并为单张双栏组件表；tab:ablation与tab:ablation-classwise指向同一张表。变体名已表明MCE/GIU组合，不再重复勾选列；组件合并表使用双栏8 pt。
+- 消融表使用单张双栏表（tab:ablation），通过勾选与叉号标明 YOLOv8n 基线、MCE 与 GIU 的组合，仅报告总体 P、R、mAP@50、mAP@50:95、Params 和 FLOPs。
 - VS Code统一调用build.ps1，先在build/编译并生成SyncTeX，再原子更新.tex同目录PDF；预览和日志使用build/。同稿互斥锁跳过重复编译；根目录PDF被阅读器占用时保留旧PDF并使用build/最新稿，不强制关闭应用或删除文件。
 - 热力图已按用户要求从正文移除，不再引用fig:heatmaps，也不自动恢复fig7.png的插图环境；原始图片和生成脚本保留供后续需要时使用，后续图号由LaTeX自动顺延。
 - 已按用户要求移除原6.3 Client Detection Interface and Operator Feedback及客户端图fig:client-detection（detect.png）；不自动恢复，保留原图文件。部署节概述和云端文字已清理对应客户端反馈引入，后续章节与图号由LaTeX自动顺延。
 
 - 2026-11-13 用户确认最新 RK3566 纯模型推理速度：YOLOv8n 为33 FPS、MCGI-YOLO 为23 FPS；部署精度评估在Linux进行，客户端应用系统为Android 13。原始相机报价记录保留，正文按2026-11-16要求仅写USD 60以内。正文Fig. 11使用用户手动标注的fps_accuracy.png，保留原图效果；不自动切换为PDF、不重新生成或覆盖该PNG。表中33/23 FPS均为纯模型推理，不包含前后处理；按2026-11-14用户要求，正文暂不报告实际检测处理帧率与闭环响应时间，也不使用23 FPS进行整段检测处理的覆盖达标论证。4.1 ms仅是帧有效载荷除以链路额定容量的理论值，不作为实测链路延迟。
 - 引言贡献分为三项：第一项为专用硬件设计与实现，第二项为MCGI-YOLO检测算法，第三项为RK3566的INT8部署、端侧精度与纯推理性能评估，以及由这些结果支持的规模化在线检测应用；不再预告已删除的停机规则设计或延迟干预分析。系统总览保留真实的检测、停机与告警流程。
-- 实验结果表统一表头与显示精度：单位仅在Evaluation Metrics正文统一说明，P、R、AP、mAP以百分数表示，Params以millions (M)表示，FLOPs以billions (G)表示；各结果表不再重复添加单位Note。表头不写(%)、(M)、(G)，Params和FLOPs保持单行；消融表保留Overall/Row/Col/Hole分组的两行表头。P、R、AP、mAP保留1位小数，Params保留2位小数，FLOPs保留1位小数，FPS显示整数。部署正文用同样的准确率精度；原始日志与JSON不按显示精度覆盖。数据集计数和像素阈值保留整数，置信度预设保留原值。
+- 实验结果表统一表头与显示精度：单位仅在Evaluation Metrics正文统一说明，P、R、AP、mAP以百分数表示，Params以millions (M)表示，FLOPs以billions (G)表示；各结果表不再重复添加单位Note。表头不写(%)、(M)、(G)，Params和FLOPs保持单行；消融表把模块开关与总体指标放在同一行表头。P、R、AP、mAP保留1位小数，Params保留2位小数，FLOPs保留1位小数，FPS显示整数。部署正文用同样的准确率精度；原始日志与JSON不按显示精度覆盖。数据集计数和像素阈值保留整数，置信度预设保留原值。
 - 检测对比图Fig. 10（fig:qualitative，figures/fig6.png）保持双栏，当前以0.9\textwidth、pos=!t排版，与相关表格和正文共同排版；避免允许p浮动后单独占据图片页。修改后必须编译验证，保留全部五行样例、原图标注及图注。
 - 硬件图fig2.png、安装图fig3.png与形态分布图annotation_shapes.png当前使用0.98\textwidth，样本图defect.png使用0.97\textwidth，为后续小节开头和成组公式保留连续栏高，避免第5页左栏、第6页右栏提前换栏留下大块空白；不以缩小正文字号、拆开池化公式或改图内容来填空。
 - Fig. 7（`figures/annotation_shapes.png`）的子图标题、坐标轴、刻度和图例统一使用 Times New Roman Bold，子图外框为 0.8 pt，内部标注框仍为 0.35 pt。重绘时向 `paper/plot_annotation_shapes.py` 传入 `--font C:/Windows/Fonts/timesbd.ttf`，使用同目录 `.stats.json` 所记录的标注源，核对标注哈希和样本计数不变。
