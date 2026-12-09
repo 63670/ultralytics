@@ -409,30 +409,28 @@ YOLOv8n (Baseline)~\cite{ultralytics2023} & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58
 \end{table*}
 
 \begin{table*}[width=\textwidth,pos=!tb]
-\caption{Detection accuracy by defect class on the production-line test set.}
+\caption{Per-class AP@50:95 on the production-line test set.}
 \label{tab:production-class}
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3pt}
 \renewcommand{\arraystretch}{1.12}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrr@{}}
 \toprule
-\multirow{2}{*}{Model} & \multicolumn{2}{c}{Row} & \multicolumn{2}{c}{Col} & \multicolumn{2}{c}{Hole} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
-& AP@50 & AP@50:95 & AP@50 & AP@50:95 & AP@50 & AP@50:95 \\
+Model & Row & Col & Hole \\
 \midrule
-YOLOv9t & \textbf{99.9} & 64.9 & 92.2 & 46.2 & 78.7 & 49.3 \\
-YOLOv10n & 92.4 & 57.5 & 85.6 & 56.2 & 86.1 & 61.7 \\
-YOLO11n & 99.4 & 60.6 & 88.5 & 50.4 & 88.0 & 57.8 \\
-YOLO12n & 98.1 & 60.3 & 84.5 & 55.6 & 87.2 & 55.3 \\
-YOLO26n & 96.6 & 64.6 & 95.7 & 65.0 & 90.1 & 54.2 \\
-RT-DETRv2-R18vd & 98.8 & \textbf{71.5} & 93.2 & \textbf{72.0} & 93.6 & 59.6 \\
-DETR-R50 & \textbf{99.9} & 56.9 & 95.1 & 60.2 & \textbf{94.1} & 43.7 \\
-Deformable DETR-R50 & \textbf{99.9} & 64.4 & 96.9 & 69.3 & 93.5 & 59.2 \\
-Faster R-CNN-R50 & 97.9 & 65.7 & 96.8 & 64.6 & 93.5 & 64.0 \\
-YOLOv8n (Baseline) & 98.5 & 62.7 & 83.1 & 52.8 & 90.0 & 59.5 \\
+YOLOv9t & 64.9 & 46.2 & 49.3 \\
+YOLOv10n & 57.5 & 56.2 & 61.7 \\
+YOLO11n & 60.6 & 50.4 & 57.8 \\
+YOLO12n & 60.3 & 55.6 & 55.3 \\
+YOLO26n & 64.6 & 65.0 & 54.2 \\
+RT-DETRv2-R18vd & \textbf{71.5} & \textbf{72.0} & 59.6 \\
+DETR-R50 & 56.9 & 60.2 & 43.7 \\
+Deformable DETR-R50 & 64.4 & 69.3 & 59.2 \\
+Faster R-CNN-R50 & 65.7 & 64.6 & 64.0 \\
+YOLOv8n (Baseline) & 62.7 & 52.8 & 59.5 \\
 \midrule
-\model & 98.9 & 64.3 & \textbf{100.0} & 67.1 & 93.1 & \textbf{65.0} \\
+\model & 64.3 & 67.1 & \textbf{65.0} \\
 \bottomrule
 \end{tabular*}
 \end{table*}
@@ -453,7 +451,7 @@ YOLOv8n (Baseline) & 98.5 & 62.7 & 83.1 & 52.8 & 90.0 & 59.5 \\
 
 Table~\ref{tab:comparison} reports accuracy and complexity on the production-line test set, along with RTX 3090 inference throughput. \model achieves the highest precision (97.0\%) and mAP@50 (97.3\%) and ranks second in mAP@50:95 (65.5\%). Compared with YOLOv8n, the two mAP metrics improve by 6.8 and 7.1 percentage points, respectively, with both models reporting 3.01 million parameters and 8.1 GFLOPs. Among the other YOLO models, YOLO26n attains the highest mAP@50 (94.1\%) and mAP@50:95 (61.3\%). \model runs at 485 FPS on the RTX 3090, compared with 553 FPS for YOLOv8n and 422 FPS for YOLO26n. RT-DETRv2-R18vd leads mAP@50:95 at 67.7\% with 21.86 million parameters and 60.2 GFLOPs.
 
-The class-level comparison in Table~\ref{tab:production-class} shows that \model improves AP@50:95 over YOLOv8n by 1.5, 14.3, and 5.6 percentage points for Row, Col, and Hole, respectively. Its largest gain is on vertical defects, where it reaches 100.0\% AP@50. It also achieves the highest Hole AP@50:95 (65.0\%). Fig.~\ref{fig:qualitative} illustrates the localization of elongated defects and holes. Fig.~\ref{fig:fps-accuracy} reports the separate RTX 3090 timing benchmark with accuracy scores from its original evaluation protocol.
+The class-level comparison in Table~\ref{tab:production-class} shows that \model improves AP@50:95 over YOLOv8n by 1.5, 14.3, and 5.6 percentage points for Row, Col, and Hole, respectively. It also achieves the highest Hole AP@50:95 (65.0\%). Fig.~\ref{fig:qualitative} illustrates the localization of elongated defects and holes. Fig.~\ref{fig:fps-accuracy} reports the separate RTX 3090 timing benchmark with accuracy scores from its original evaluation protocol.
 
 \subsubsection{BDFD9 v3}
 \label{sec:bdfd9}
