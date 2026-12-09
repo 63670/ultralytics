@@ -560,14 +560,14 @@ We compare MCE with coordinate attention (CA)~\cite{hou2021coordinate}, the conv
 \renewcommand{\arraystretch}{1.12}
 \begin{tabular*}{0.88\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
 \toprule
-Configuration & Params & FLOPs & P & R & mAP@50 & mAP@50:95 & FPS \\
+Attention & Params & FLOPs & P & R & mAP@50 & mAP@50:95 & FPS \\
 \midrule
-YOLOv8n & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{551} \\
-YOLOv8n + CA & 3.01 & 8.1 & 93.7 & 90.9 & 93.5 & 56.6 & 525 \\
-YOLOv8n + CBAM & 3.01 & 8.1 & \textbf{95.4} & \textbf{93.2} & \textbf{94.5} & 63.1 & 453 \\
-YOLOv8n + ECA & 3.01 & 8.1 & 85.0 & 89.7 & 91.3 & 59.0 & 542 \\
+None (YOLOv8n) & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{551} \\
+CA & 3.01 & 8.1 & 93.7 & 90.9 & 93.5 & 56.6 & 525 \\
+CBAM & 3.01 & 8.1 & \textbf{95.4} & \textbf{93.2} & \textbf{94.5} & 63.1 & 453 \\
+ECA & 3.01 & 8.1 & 85.0 & 89.7 & 91.3 & 59.0 & 542 \\
 \midrule
-YOLOv8n + MCE & 3.01 & 8.1 & 95.0 & 88.1 & 94.1 & \textbf{63.8} & 531 \\
+MCE & 3.01 & 8.1 & 95.0 & 88.1 & 94.1 & \textbf{63.8} & 531 \\
 \bottomrule
 \end{tabular*}
 \end{table*}
