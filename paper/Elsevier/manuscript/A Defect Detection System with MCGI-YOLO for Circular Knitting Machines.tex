@@ -201,14 +201,14 @@ Fig.~\ref{fig:dataset-examples} shows typical defects encountered during circula
 
 \begin{figure*}[width=\textwidth,pos=!tb]
 \centering
-\includegraphics[width=0.97\textwidth]{fig6.png}
+\includegraphics[width=0.92\textwidth]{fig6.png}
 \caption{Representative annotated fabric-defect samples.}
 \label{fig:dataset-examples}
 \end{figure*}
 
 \begin{figure*}[width=\textwidth,pos=!tb]
 \centering
-\includegraphics[width=0.98\textwidth]{fig7.png}
+\includegraphics[width=0.96\textwidth]{fig7.png}
 \caption{Centered bounding-box distributions for all defects and each defect category.}
 \label{fig:annotation-shapes}
 \end{figure*}
@@ -360,7 +360,7 @@ R &= \frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}},
 \end{align}
 \noindent where TP, FP, and FN denote true-positive, false-positive, and false-negative counts, respectively; $\mathrm{AP}_c$ is the AP of class $c$, and $N_c$ is the number of evaluated classes. mAP@50 uses an IoU threshold of 0.5, while mAP@50:95 averages mAP over IoU thresholds from 0.50 to 0.95 in steps of 0.05.
 
-P, R, AP, and mAP values are reported as percentages. Bold marks the best result. Where used, underlining marks the second-best result. Model parameters and FLOPs are reported in millions (M) and billions (G), respectively, and measured at $640\times640$ input resolution using each model's respective framework. FPS denotes model-inference throughput. It is measured with batch size 1 and $640\times640$ inputs using FP32 models on an RTX 3090 for detector comparisons and INT8 RKNN models on the RK3566 for deployment comparisons.
+P, R, AP, and mAP values are reported as percentages. In Tables~\ref{tab:comparison}--\ref{tab:upsampling-comparison}, bold and underlining indicate the best and second-best comparable values in each column, respectively. Ties are determined at the displayed precision. Model parameters and FLOPs are reported in millions (M) and billions (G), respectively, and measured at $640\times640$ input resolution using each model's respective framework. FPS denotes model-inference throughput. It is measured with batch size 1 and $640\times640$ inputs using FP32 models on an RTX 3090 for detector comparisons and INT8 RKNN models on the RK3566 for deployment comparisons.
 
 For the detector comparisons on both datasets, we report COCO bounding-box AP across all object sizes with up to 100 detections per image. Macro precision, recall, and F1 use an IoU threshold of 0.50 and a shared confidence threshold selected to maximize macro F1 for each detector. F1 is also reported as a percentage.
 
@@ -411,8 +411,8 @@ YOLO12n & 60.3 & 55.6 & 55.3 \\
 YOLO26n & 64.6 & 65.0 & 54.2 \\
 RT-DETRv2-R18vd & \textbf{71.5} & \textbf{72.0} & 59.6 \\
 DETR-R50 & 56.9 & 60.2 & 43.7 \\
-Deformable DETR-R50 & 64.4 & 69.3 & 59.2 \\
-Faster R-CNN-R50 & 65.7 & 64.6 & 64.0 \\
+Deformable DETR-R50 & 64.4 & \underline{69.3} & 59.2 \\
+Faster R-CNN-R50 & \underline{65.7} & 64.6 & \underline{64.0} \\
 YOLOv8n (Baseline) & 62.7 & 52.8 & 59.5 \\
 \midrule
 \model & 64.3 & 67.1 & \textbf{65.0} \\
@@ -488,12 +488,12 @@ YOLO11n & 54.9 & 29.4 & 50.1 & 17.2 & 72.4 & 58.9 & 46.7 & 28.2 & 37.4 \\
 YOLO12n & 51.8 & 31.4 & 44.5 & 20.4 & 70.9 & 63.5 & 50.4 & 35.3 & 31.1 \\
 YOLO26n & 49.8 & 31.7 & 49.8 & 27.0 & 79.1 & 61.3 & 46.4 & 34.0 & 24.1 \\
 DETR-R50 & 55.3 & 21.9 & 53.8 & 24.7 & 90.0 & 55.9 & 52.3 & 32.8 & 17.1 \\
-Deformable DETR-R50 & 54.2 & 29.8 & 58.5 & 22.0 & 88.3 & \textbf{65.2} & 48.8 & 24.3 & 26.2 \\
+Deformable DETR-R50 & \underline{54.2} & 29.8 & \underline{58.5} & 22.0 & \underline{88.3} & \textbf{65.2} & 48.8 & 24.3 & 26.2 \\
 Faster R-CNN-R50 & 47.7 & 31.5 & 35.3 & 18.8 & 73.3 & 57.3 & 40.9 & 28.5 & 28.6 \\
-RT-DETRv2-R18vd & 48.7 & \textbf{33.5} & \textbf{68.3} & 18.3 & \textbf{90.2} & 59.9 & 40.8 & 33.7 & \textbf{41.1} \\
-YOLOv8n (Baseline) & \textbf{56.9} & 31.0 & 39.1 & 28.3 & 66.6 & 65.1 & 49.7 & 31.3 & 31.2 \\
+RT-DETRv2-R18vd & 48.7 & \textbf{33.5} & \textbf{68.3} & 18.3 & \textbf{90.2} & 59.9 & 40.8 & \underline{33.7} & \textbf{41.1} \\
+YOLOv8n (Baseline) & \textbf{56.9} & 31.0 & 39.1 & \underline{28.3} & 66.6 & \underline{65.1} & \underline{49.7} & 31.3 & \underline{31.2} \\
 \midrule
-\model & 48.5 & 33.0 & 50.6 & \textbf{30.1} & 76.0 & 56.7 & \textbf{49.8} & \textbf{35.2} & 31.1 \\
+\model & 48.5 & \underline{33.0} & 50.6 & \textbf{30.1} & 76.0 & 56.7 & \textbf{49.8} & \textbf{35.2} & 31.1 \\
 \bottomrule
 \end{tabular*}
 \end{table*}
@@ -520,10 +520,10 @@ Fig.~\ref{fig:bdfd-qualitative} shows ground-truth annotations and detector pred
 \toprule
 Baseline & MCE & GIU & P & R & mAP@50 & mAP@50:95 & Params & FLOPs \\
 \midrule
-$\checkmark$ & $\times$     & $\times$     & 89.4 & 81.1 & 90.5 & 58.4 & 3.01 & 8.1 \\
-$\checkmark$ & $\checkmark$ & $\times$     & 93.6 & 87.8 & 93.9 & 63.6 & 3.01 & 8.2 \\
-$\checkmark$ & $\times$     & $\checkmark$ & 95.7 & 90.9 & 94.4 & 63.0 & 3.01 & 8.2 \\
-$\checkmark$ & $\checkmark$ & $\checkmark$ & \textbf{96.1} & \textbf{94.3} & \textbf{97.2} & \textbf{65.5} & 3.02 & 8.2 \\
+$\checkmark$ & $\times$     & $\times$     & 89.4 & 81.1 & 90.5 & 58.4 & \textbf{3.01} & \textbf{8.1} \\
+$\checkmark$ & $\checkmark$ & $\times$     & 93.6 & 87.8 & 93.9 & \underline{63.6} & \textbf{3.01} & \underline{8.2} \\
+$\checkmark$ & $\times$     & $\checkmark$ & \underline{95.7} & \underline{90.9} & \underline{94.4} & 63.0 & \textbf{3.01} & \underline{8.2} \\
+$\checkmark$ & $\checkmark$ & $\checkmark$ & \textbf{96.1} & \textbf{94.3} & \textbf{97.2} & \textbf{65.5} & \underline{3.02} & \underline{8.2} \\
 \bottomrule
 \end{tabular*}
 \end{table*}
@@ -545,12 +545,12 @@ We compare MCE with coordinate attention (CA)~\cite{hou2021coordinate}, the conv
 \toprule
 Module & Params & FLOPs & P & R & mAP@50 & mAP@50:95 & FPS \\
 \midrule
-None (YOLOv8n) & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
-CA & 3.01 & 8.1 & 93.7 & 90.9 & 93.5 & 56.6 & 525 \\
-CBAM & 3.01 & 8.1 & \textbf{95.4} & \textbf{93.2} & \textbf{94.5} & 63.1 & 453 \\
-ECA & 3.01 & 8.1 & 85.0 & 89.7 & 91.3 & 59.0 & 542 \\
+None (YOLOv8n) & \textbf{3.01} & \textbf{8.1} & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
+CA & \textbf{3.01} & \textbf{8.1} & 93.7 & \underline{90.9} & 93.5 & 56.6 & 525 \\
+CBAM & \textbf{3.01} & \textbf{8.1} & \textbf{95.4} & \textbf{93.2} & \textbf{94.5} & \underline{63.1} & 453 \\
+ECA & \textbf{3.01} & \textbf{8.1} & 85.0 & 89.7 & 91.3 & 59.0 & \underline{542} \\
 \midrule
-MCE & 3.01 & 8.1 & 95.0 & 88.1 & 94.1 & \textbf{63.8} & 531 \\
+MCE & \textbf{3.01} & \textbf{8.1} & \underline{95.0} & 88.1 & \underline{94.1} & \textbf{63.8} & 531 \\
 \bottomrule
 \end{tabular*}
 \end{table*}
@@ -572,12 +572,12 @@ We compare GIU with nearest-neighbor interpolation, bilinear interpolation, CARA
 \toprule
 Upsampling & Params & FLOPs & P & R & mAP@50 & mAP@50:95 & FPS \\
 \midrule
-Nearest (YOLOv8n) & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
-Bilinear & 3.01 & 8.1 & \textbf{96.9} & 87.5 & 92.1 & 59.1 & 535 \\
-CARAFE & 3.15 & 8.4 & 95.9 & 90.3 & \textbf{96.2} & \textbf{64.3} & 377 \\
-DySample & 3.02 & 8.1 & 89.4 & \textbf{90.9} & 93.5 & 59.4 & 508 \\
+Nearest (YOLOv8n) & \textbf{3.01} & \textbf{8.1} & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
+Bilinear & \textbf{3.01} & \textbf{8.1} & \textbf{96.9} & 87.5 & 92.1 & 59.1 & \underline{535} \\
+CARAFE & 3.15 & \underline{8.4} & \underline{95.9} & \underline{90.3} & \textbf{96.2} & \textbf{64.3} & 377 \\
+DySample & \underline{3.02} & \textbf{8.1} & 89.4 & \textbf{90.9} & 93.5 & 59.4 & 508 \\
 \midrule
-GIU & 3.01 & 8.1 & \textbf{96.9} & \textbf{90.9} & 95.4 & 63.3 & 506 \\
+GIU & \textbf{3.01} & \textbf{8.1} & \textbf{96.9} & \textbf{90.9} & \underline{95.4} & \underline{63.3} & 506 \\
 \bottomrule
 \end{tabular*}
 \end{table*}
