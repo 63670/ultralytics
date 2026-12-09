@@ -16,6 +16,7 @@
 \setlength{\dbltextfloatsep}{6pt plus 2pt minus 2pt}
 \setlength{\dblfloatsep}{6pt plus 2pt minus 2pt}
 \renewcommand{\floatpagefraction}{0.75}
+\renewcommand{\dbltopfraction}{0.78}
 \renewcommand{\dblfloatpagefraction}{0.75}
 \makeatletter
 \def\@dbflt#1{%
@@ -392,14 +393,14 @@ YOLOv8n (Baseline)~\cite{ultralytics2023} & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58
 \end{tabular*}
 \end{table*}
 
-\begin{table*}[width=\textwidth,pos=!tb]
+\begin{table}[width=\columnwidth,pos=!htbp]
 \caption{Per-class AP@50:95 on the production-line test set.}
 \label{tab:production-class}
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3pt}
 \renewcommand{\arraystretch}{1.12}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
 \toprule
 Model & Row & Col & Hole \\
 \midrule
@@ -417,9 +418,9 @@ YOLOv8n (Baseline) & 62.7 & 52.8 & 59.5 \\
 \model & 64.3 & 67.1 & \textbf{65.0} \\
 \bottomrule
 \end{tabular*}
-\end{table*}
+\end{table}
 
-\begin{figure*}[width=\textwidth,pos=!t]
+\begin{figure*}[width=\textwidth,pos=t]
 \centering
 \includegraphics[width=0.81\textwidth]{fig10.png}
 \caption{Qualitative comparison of fabric-defect detection results.}
