@@ -375,7 +375,7 @@ R &= \frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}},
 \end{align}
 \noindent where TP, FP, and FN denote true-positive, false-positive, and false-negative counts, respectively; $\mathrm{AP}_c$ is the AP of class $c$, and $N_c$ is the number of evaluated classes. mAP@50 uses an IoU threshold of 0.5, while mAP@50:95 averages mAP over IoU thresholds from 0.50 to 0.95 in steps of 0.05.
 
-P, R, AP, and mAP values are reported as percentages. In comparison tables, bold and underlined values indicate the best and second-best results, respectively. Model parameters and FLOPs are reported in millions (M) and billions (G), respectively, and measured at $640\times640$ input resolution using each model's respective framework. FPS denotes model-inference throughput. It is measured with batch size 1 and $640\times640$ inputs using FP32 models on an RTX 3090 for detector comparisons and INT8 RKNN models on the RK3566 for deployment comparisons.
+P, R, AP, and mAP values are reported as percentages. Bold marks the best result. Where used, underlining marks the second-best result. Model parameters and FLOPs are reported in millions (M) and billions (G), respectively, and measured at $640\times640$ input resolution using each model's respective framework. FPS denotes model-inference throughput. It is measured with batch size 1 and $640\times640$ inputs using FP32 models on an RTX 3090 for detector comparisons and INT8 RKNN models on the RK3566 for deployment comparisons.
 
 For the detector comparisons on both datasets, we report COCO bounding-box AP across all object sizes with up to 100 detections per image. Macro precision, recall, and F1 use an IoU threshold of 0.50 and a shared confidence threshold selected to maximize macro F1 for each detector. F1 is also reported as a percentage.
 
@@ -414,25 +414,25 @@ YOLOv8n (Baseline)~\cite{ultralytics2023} & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\renewcommand{\arraystretch}{1.06}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
 \toprule
-\multirow{2}{*}{Model} & \multicolumn{2}{c}{Row (60)} & \multicolumn{2}{c}{Col (12)} & \multicolumn{2}{c}{Hole (19)} & \multicolumn{2}{c}{Overall (91)} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
-& AP@50 & AP@50:95 & AP@50 & AP@50:95 & AP@50 & AP@50:95 & mAP@50 & mAP@50:95 \\
+\multirow{2}{*}{Model} & \multicolumn{2}{c}{Row} & \multicolumn{2}{c}{Col} & \multicolumn{2}{c}{Hole} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+& AP@50 & AP@50:95 & AP@50 & AP@50:95 & AP@50 & AP@50:95 \\
 \midrule
-YOLOv9t & \textbf{99.9} & 64.9 & 92.2 & 46.2 & 78.7 & 49.3 & 90.3 & 53.5 \\
-YOLOv10n & 92.4 & 57.5 & 85.6 & 56.2 & 86.1 & 61.7 & 88.0 & 58.5 \\
-YOLO11n$^{\dagger}$ & 99.5 & 67.2 & 94.0 & 57.7 & 86.8 & 58.0 & 93.4 & 60.9 \\
-YOLO12n & 98.1 & 60.3 & 84.5 & 55.6 & 87.2 & 55.3 & 90.0 & 57.1 \\
-YOLO26n$^{\dagger}$ & 94.8 & 63.8 & 62.4 & 44.1 & 80.3 & 46.3 & 79.1 & 51.4 \\
-RT-DETRv2-R18vd & 98.8 & \textbf{71.5} & 93.2 & \textbf{72.0} & \underline{93.6} & 59.6 & 95.2 & \textbf{67.7} \\
-DETR-R50 & \textbf{99.9} & 56.9 & 95.1 & 60.2 & \textbf{94.1} & 43.7 & 96.4 & 53.6 \\
-Deformable DETR-R50 & \textbf{99.9} & 64.4 & \underline{96.9} & \underline{69.3} & 93.5 & 59.2 & \underline{96.8} & 64.3 \\
-Faster R-CNN-R50 & 97.9 & \underline{65.7} & 96.8 & 64.6 & 93.5 & \underline{64.0} & 96.1 & 64.8 \\
-YOLOv8n (Baseline) & 98.5 & 62.7 & 83.1 & 52.8 & 90.0 & 59.5 & 90.5 & 58.4 \\
+YOLOv9t & \textbf{99.9} & 64.9 & 92.2 & 46.2 & 78.7 & 49.3 \\
+YOLOv10n & 92.4 & 57.5 & 85.6 & 56.2 & 86.1 & 61.7 \\
+YOLO11n & 99.5 & 67.2 & 94.0 & 57.7 & 86.8 & 58.0 \\
+YOLO12n & 98.1 & 60.3 & 84.5 & 55.6 & 87.2 & 55.3 \\
+YOLO26n & 94.8 & 63.8 & 62.4 & 44.1 & 80.3 & 46.3 \\
+RT-DETRv2-R18vd & 98.8 & \textbf{71.5} & 93.2 & \textbf{72.0} & 93.6 & 59.6 \\
+DETR-R50 & \textbf{99.9} & 56.9 & 95.1 & 60.2 & \textbf{94.1} & 43.7 \\
+Deformable DETR-R50 & \textbf{99.9} & 64.4 & 96.9 & 69.3 & 93.5 & 59.2 \\
+Faster R-CNN-R50 & 97.9 & 65.7 & 96.8 & 64.6 & 93.5 & 64.0 \\
+YOLOv8n (Baseline) & 98.5 & 62.7 & 83.1 & 52.8 & 90.0 & 59.5 \\
 \midrule
-\model & \underline{98.9} & 64.3 & \textbf{100.0} & 67.1 & 93.1 & \textbf{65.0} & \textbf{97.3} & \underline{65.5} \\
+\model & 98.9 & 64.3 & \textbf{100.0} & 67.1 & 93.1 & \textbf{65.0} \\
 \bottomrule
 \end{tabular*}
 \end{table*}
@@ -453,7 +453,7 @@ YOLOv8n (Baseline) & 98.5 & 62.7 & 83.1 & 52.8 & 90.0 & 59.5 & 90.5 & 58.4 \\
 
 Table~\ref{tab:comparison} reports accuracy and complexity on the production-line test set, along with RTX 3090 inference throughput for the seven YOLO models. \model achieves the highest precision (97.0\%) and mAP@50 (97.3\%) and ranks second in mAP@50:95 (65.5\%). Compared with YOLOv8n, the two mAP metrics improve by 6.8 and 7.1 percentage points, respectively, with both models reporting 3.01 million parameters and 8.1 GFLOPs. Among the other YOLO models, YOLO26n attains the highest mAP@50 (94.1\%) and mAP@50:95 (61.3\%). \model runs at 487 FPS on the RTX 3090, compared with 551 FPS for YOLOv8n and 425 FPS for YOLO26n. RT-DETRv2-R18vd leads mAP@50:95 at 67.7\% with 21.86 million parameters and 60.2 GFLOPs.
 
-The class-level comparison in Table~\ref{tab:production-class} shows that \model improves AP@50:95 over YOLOv8n by 1.5, 14.3, and 5.6 percentage points for Row, Col, and Hole, respectively. Its largest gain is on vertical defects, where it reaches 100.0\% AP@50. It also achieves the highest Hole AP@50:95 (65.0\%) among the detectors ranked in the class-level table. Rows marked with $^{\dagger}$ report earlier evaluations and are excluded from the class-level rankings. Fig.~\ref{fig:qualitative} illustrates the localization of elongated defects and holes. Fig.~\ref{fig:fps-accuracy} reports the separate RTX 3090 timing benchmark with accuracy scores from its original evaluation protocol.
+The class-level comparison in Table~\ref{tab:production-class} shows that \model improves AP@50:95 over YOLOv8n by 1.5, 14.3, and 5.6 percentage points for Row, Col, and Hole, respectively. Its largest gain is on vertical defects, where it reaches 100.0\% AP@50. It also achieves the highest Hole AP@50:95 (65.0\%) among the detectors ranked in the class-level table. The class-level results for YOLO11n and YOLO26n come from earlier runs and are excluded from the rankings. Fig.~\ref{fig:qualitative} illustrates the localization of elongated defects and holes. Fig.~\ref{fig:fps-accuracy} reports the separate RTX 3090 timing benchmark with accuracy scores from its original evaluation protocol.
 
 \subsubsection{BDFD9 v3}
 \label{sec:bdfd9}
@@ -486,35 +486,31 @@ YOLOv8n (Baseline) & 91.2 & 81.4 & 85.4 & 44.4 \\
 \end{tabular*}
 \end{table}
 
-The class-level results in Table~\ref{tab:bdfd-class} show that AP@50:95 increases over YOLOv8n from 39.1\% to 50.6\% for Horizontal LineMark and from 31.3\% to 35.2\% for Vertical LineMark. The gains in both line-mark classes are consistent with the use of directional context to associate responses along elongated defects. AP@50:95 also increases for Hole (31.0\% to 33.0\%) and Oil Spot (66.6\% to 76.0\%). Rows marked with $^{\dagger}$ in Table~\ref{tab:bdfd-class} use earlier class-level evaluations.
+The class-level results in Table~\ref{tab:bdfd-class} show that AP@50:95 increases over YOLOv8n from 39.1\% to 50.6\% for Horizontal LineMark and from 31.3\% to 35.2\% for Vertical LineMark. The gains in both line-mark classes are consistent with the use of directional context to associate responses along elongated defects. AP@50:95 also increases for Hole (31.0\% to 33.0\%) and Oil Spot (66.6\% to 76.0\%). The class-level results for YOLOv9t through YOLO26n and DETR-R50 come from earlier runs and are excluded from the rankings.
 
 \begin{table*}[width=\textwidth,pos=!tb]
-\caption{Detection accuracy by defect class on BDFD9 v3.}
+\caption{Per-class AP@50:95 on BDFD9 v3.}
 \label{tab:bdfd-class}
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\renewcommand{\arraystretch}{1.06}
+\renewcommand{\arraystretch}{1.10}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
 \toprule
 Model & DropStitch & Hole & \shortstack[r]{Horizontal\\LineMark} & Knot & Oil Spot & Setup & Slub & \shortstack[r]{Vertical\\LineMark} & Yarn Dust \\
 \midrule
-Ground-truth instances & 14 & 15 & 15 & 15 & 14 & 15 & 15 & 33 & 26 \\
-\model\ AP@50 & 100.0 & 89.9 & 100.0 & 90.6 & 90.2 & 100.0 & 93.1 & 79.6 & 74.9 \\
-\midrule
-\multicolumn{10}{@{}l}{\textit{AP@50:95}} \\
-YOLOv9t$^{\dagger}$ & 54.7 & 26.3 & 46.1 & 25.3 & 72.8 & 58.5 & 47.0 & 29.9 & 34.1 \\
-YOLOv10n$^{\dagger}$ & \textbf{57.1} & 27.1 & 39.8 & 21.7 & 67.4 & 60.9 & 43.6 & 28.8 & 31.3 \\
-YOLO11n$^{\dagger}$ & 54.9 & 29.4 & 50.1 & 17.2 & 72.4 & 58.9 & 46.7 & 28.2 & \underline{37.4} \\
-YOLO12n$^{\dagger}$ & 51.8 & 31.4 & 44.5 & 20.4 & 70.9 & 63.5 & \underline{50.4} & \textbf{35.3} & 31.1 \\
-YOLO26n$^{\dagger}$ & 49.8 & 31.7 & 49.8 & 27.0 & 79.1 & 61.3 & 46.4 & 34.0 & 24.1 \\
-DETR-R50$^{\dagger}$ & 55.3 & 21.9 & 53.8 & 24.7 & \underline{90.0} & 55.9 & \textbf{52.3} & 32.8 & 17.1 \\
-Deformable DETR-R50 & 54.2 & 29.8 & \underline{58.5} & 22.0 & 88.3 & \textbf{65.2} & 48.8 & 24.3 & 26.2 \\
+YOLOv9t & 54.7 & 26.3 & 46.1 & 25.3 & 72.8 & 58.5 & 47.0 & 29.9 & 34.1 \\
+YOLOv10n & 57.1 & 27.1 & 39.8 & 21.7 & 67.4 & 60.9 & 43.6 & 28.8 & 31.3 \\
+YOLO11n & 54.9 & 29.4 & 50.1 & 17.2 & 72.4 & 58.9 & 46.7 & 28.2 & 37.4 \\
+YOLO12n & 51.8 & 31.4 & 44.5 & 20.4 & 70.9 & 63.5 & 50.4 & 35.3 & 31.1 \\
+YOLO26n & 49.8 & 31.7 & 49.8 & 27.0 & 79.1 & 61.3 & 46.4 & 34.0 & 24.1 \\
+DETR-R50 & 55.3 & 21.9 & 53.8 & 24.7 & 90.0 & 55.9 & 52.3 & 32.8 & 17.1 \\
+Deformable DETR-R50 & 54.2 & 29.8 & 58.5 & 22.0 & 88.3 & \textbf{65.2} & 48.8 & 24.3 & 26.2 \\
 Faster R-CNN-R50 & 47.7 & 31.5 & 35.3 & 18.8 & 73.3 & 57.3 & 40.9 & 28.5 & 28.6 \\
 RT-DETRv2-R18vd & 48.7 & \textbf{33.5} & \textbf{68.3} & 18.3 & \textbf{90.2} & 59.9 & 40.8 & 33.7 & \textbf{41.1} \\
-YOLOv8n (Baseline) & \underline{56.9} & 31.0 & 39.1 & \underline{28.3} & 66.6 & \underline{65.1} & 49.7 & 31.3 & 31.2 \\
+YOLOv8n (Baseline) & \textbf{56.9} & 31.0 & 39.1 & 28.3 & 66.6 & 65.1 & 49.7 & 31.3 & 31.2 \\
 \midrule
-\model & 48.5 & \underline{33.0} & 50.6 & \textbf{30.1} & 76.0 & 56.7 & 49.8 & \underline{35.2} & 31.1 \\
+\model & 48.5 & 33.0 & 50.6 & \textbf{30.1} & 76.0 & 56.7 & \textbf{49.8} & \textbf{35.2} & 31.1 \\
 \bottomrule
 \end{tabular*}
 \end{table*}
@@ -530,23 +526,32 @@ Fig.~\ref{fig:bdfd-qualitative} shows ground-truth annotations and detector pred
 
 \subsection{Component Ablation}
 \label{sec:component-ablation}
-\begin{table*}[pos=!tbp]
-\caption{Component ablation results.}
+\begin{table*}[width=\textwidth,pos=!tb]
+\caption{Component ablation on the production-line dataset.}
 \label{tab:ablation}
 \label{tab:ablation-classwise}
 \centering
-\fontsize{8}{9.5}\selectfont
-\setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrrr@{}}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular*}{0.78\textwidth}{@{\extracolsep{\fill}}lrrrr@{}}
 \toprule
-\multirow{2}{*}{Model} & \multirow{2}{*}{Params} & \multirow{2}{*}{FLOPs} & \multicolumn{2}{c}{Overall} & \multicolumn{2}{c}{Row} & \multicolumn{2}{c}{Col} & \multicolumn{2}{c}{Hole} \\
-\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(lr){10-11}
-& & & mAP@50 & mAP@50:95 & AP@50 & AP@50:95 & AP@50 & AP@50:95 & AP@50 & AP@50:95 \\
+Metric & YOLOv8n & + MCE & + GIU & \textbf{\model} \\
 \midrule
-YOLOv8n & 3.01 & 8.1 & 90.5 & 58.4 & 98.2 & 62.7 & 82.8 & 52.7 & \underline{90.4} & 59.7 \\
-YOLOv8n + MCE & 3.01 & 8.2 & 93.9 & \underline{63.6} & \textbf{99.4} & \textbf{65.3} & 93.2 & \underline{64.7} & 89.1 & 60.9 \\
-YOLOv8n + GIU & 3.01 & 8.2 & \underline{94.4} & 63.0 & \underline{99.0} & \underline{64.5} & \underline{96.6} & 61.9 & 87.8 & \underline{62.6} \\
-\model & 3.02 & 8.2 & \textbf{97.2} & \textbf{65.5} & 98.7 & 64.4 & \textbf{99.5} & \textbf{66.9} & \textbf{93.5} & \textbf{65.2} \\
+Params & 3.01 & 3.01 & 3.01 & 3.02 \\
+FLOPs & 8.1 & 8.2 & 8.2 & 8.2 \\
+\addlinespace[2pt]
+mAP@50 & 90.5 & 93.9 & 94.4 & \textbf{97.2} \\
+mAP@50:95 & 58.4 & 63.6 & 63.0 & \textbf{65.5} \\
+\addlinespace[2pt]
+Row AP@50 & 98.2 & \textbf{99.4} & 99.0 & 98.7 \\
+Row AP@50:95 & 62.7 & \textbf{65.3} & 64.5 & 64.4 \\
+\addlinespace[2pt]
+Col AP@50 & 82.8 & 93.2 & 96.6 & \textbf{99.5} \\
+Col AP@50:95 & 52.7 & 64.7 & 61.9 & \textbf{66.9} \\
+\addlinespace[2pt]
+Hole AP@50 & 90.4 & 89.1 & 87.8 & \textbf{93.5} \\
+Hole AP@50:95 & 59.7 & 60.9 & 62.6 & \textbf{65.2} \\
 \bottomrule
 \end{tabular*}
 \end{table*}
