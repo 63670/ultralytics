@@ -21,7 +21,7 @@
 - 已移除云端监控、客户端反馈和闭环响应分析，不自动恢复相应章节或占位；原延迟干预分析与fig:waste-fabric已随原第6章删除，原始素材保留。
 - 2026-11-14 用户要求移除原Section 6.2 Closed-Loop Response Time，暂不报告包含前后处理的实际检测帧率、阶段耗时及闭环响应估算；摘要、引言贡献、评价指标、系统部署概述和结论同步清理相应预告及结论。保留纯模型推理FPS和10 frames/s硬件设计输入，后续章节及公式由LaTeX自动顺延，不自动恢复已删内容。
 - 本系统统一使用 rotation-activated detection：霍尔传感器仅检测织机运行状态并激活检测流程，不负责逐帧触发相机采集或曝光；启动后相机连续采集、边缘端持续推理，检测到瑕疵后下发停机命令。摘要、引言、贡献点、系统总览及结论保持一致；相关工作中其他系统的encoder-based synchronization不据此改写。
-- 新版注意力模块横向对比（tab:attention-comparison）用同一产线测试集的 COCO 评估和 RTX 3090 测速结果比较 YOLOv8n、CA、CBAM、ECA 和 MCE。各模块统一放在骨干 P3/P4 的 C2f 最后一个 bottleneck 之后、分支拼接之前，上采样保持最近邻。表内只报告总体指标，和四组组件消融分开。原参考模块结果保留在 reference-module-results.json。
+- 骨干特征增强模块对比（tab:backbone-module-comparison）用同一产线测试集的 COCO 评估和 RTX 3090 测速结果比较 YOLOv8n、CA、CBAM、ECA 和 MCE。各模块统一放在骨干 P3/P4 的 C2f 最后一个 bottleneck 之后、分支拼接之前，上采样保持最近邻。表内只报告总体指标，和四组组件消融分开。原参考模块结果保留在 reference-module-results.json。
 - 新版上采样横向对比（tab:upsampling-comparison）使用同一产线测试集 COCO 评估与 RTX 3090 测速，对照 Nearest、Bilinear、CARAFE、DySample 和 GIU。各变体保留原始 YOLOv8n 骨干，统一替换两处自顶向下上采样，表内只报告总体指标。
 - 消融表使用单张双栏表（tab:ablation），通过勾选与叉号标明 YOLOv8n 基线、MCE 与 GIU 的组合，仅报告总体 P、R、mAP@50、mAP@50:95、Params 和 FLOPs。
 - VS Code统一调用build.ps1，先在build/编译并生成SyncTeX，再原子更新.tex同目录PDF；预览和日志使用build/。同稿互斥锁跳过重复编译；根目录PDF被阅读器占用时保留旧PDF并使用build/最新稿，不强制关闭应用或删除文件。

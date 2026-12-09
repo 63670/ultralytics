@@ -547,20 +547,20 @@ $\checkmark$ & $\checkmark$ & $\checkmark$ & \textbf{96.1} & \textbf{94.3} & \te
 
 Table~\ref{tab:ablation} compares the four variants under a common evaluation protocol. The baseline is YOLOv8n, and $\checkmark$ and $\times$ denote enabled and disabled components, respectively. Adding MCE or GIU alone improves mAP@50:95 by 5.2 or 4.6 percentage points, respectively. Combining both modules yields 97.2\% mAP@50 and 65.5\% mAP@50:95, exceeding the best single-module result by 2.8 and 1.9 percentage points on the respective metrics.
 
-\subsubsection{Attention Module Comparison}
-\label{sec:attention-comparison}
-We compare MCE with coordinate attention (CA)~\cite{hou2021coordinate}, the convolutional block attention module (CBAM)~\cite{woo2018cbam}, and efficient channel attention (ECA)~\cite{wang2020ecanet}. Each module is placed after the final bottleneck and before branch concatenation in the backbone P3 and P4 C2f blocks. Both top-down upsampling layers retain nearest-neighbor interpolation. Table~\ref{tab:attention-comparison} reports results under the same COCO evaluation and RTX 3090 timing protocols as the detector comparison.
+\subsubsection{Backbone Module Comparison}
+\label{sec:backbone-module-comparison}
+We compare MCE with coordinate attention (CA)~\cite{hou2021coordinate}, the convolutional block attention module (CBAM)~\cite{woo2018cbam}, and efficient channel attention (ECA)~\cite{wang2020ecanet}. Each module is placed after the final bottleneck and before branch concatenation in the backbone P3 and P4 C2f blocks. Both top-down upsampling layers retain nearest-neighbor interpolation. Table~\ref{tab:backbone-module-comparison} reports results under the same COCO evaluation and RTX 3090 timing protocols as the detector comparison.
 
 \begin{table*}[width=\textwidth,pos=!tb]
-\caption{Attention module comparison on the production-line test set.}
-\label{tab:attention-comparison}
+\caption{Comparison of backbone feature enhancement modules.}
+\label{tab:backbone-module-comparison}
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.12}
 \begin{tabular*}{0.88\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
 \toprule
-Attention & Params & FLOPs & P & R & mAP@50 & mAP@50:95 & FPS \\
+Module & Params & FLOPs & P & R & mAP@50 & mAP@50:95 & FPS \\
 \midrule
 None (YOLOv8n) & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
 CA & 3.01 & 8.1 & 93.7 & 90.9 & 93.5 & 56.6 & 525 \\
@@ -572,7 +572,7 @@ MCE & 3.01 & 8.1 & 95.0 & 88.1 & 94.1 & \textbf{63.8} & 531 \\
 \end{tabular*}
 \end{table*}
 
-MCE achieves the highest mAP@50:95 (63.8\%), improving on YOLOv8n by 5.5 percentage points. CBAM gives the highest mAP@50 (94.5\%). MCE improves mAP@50:95 over CBAM by approximately 0.8 percentage points and reaches 531 FPS compared with 453 FPS. ECA is the fastest attention variant at 542 FPS and achieves 59.0\% mAP@50:95.
+MCE achieves the highest mAP@50:95 (63.8\%), improving on YOLOv8n by 5.5 percentage points. CBAM gives the highest mAP@50 (94.5\%). MCE improves mAP@50:95 over CBAM by approximately 0.8 percentage points and reaches 531 FPS compared with 453 FPS. ECA runs at 542 FPS and achieves 59.0\% mAP@50:95.
 
 \subsubsection{Upsampling Operator Comparison}
 \label{sec:upsampling-comparison}
