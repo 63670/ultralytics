@@ -307,6 +307,15 @@ The production-line dataset was collected from a circular-knitting line and comp
 
 BDFD9 v3~\cite{nath2026bdfd9} is a public dataset of 1,088 images of knitted and woven fabrics captured with smartphones under ambient lighting at four garment factories in Bangladesh. Its 1,388 annotated instances span nine classes: DropStitch, Hole, Horizontal LineMark, Knot, Oil Spot, Setup, Slub, Vertical LineMark, and Yarn Dust. The dataset provides both bounding boxes and segmentation polygons. We use the bounding-box annotations and the published split of 726 training, 220 validation, and 142 test images, with 162 instances in the test set. The published split is stratified by defect class and keeps near-duplicate and burst images within the same split. The broader set of defect classes and the different imaging conditions provide a complementary benchmark for evaluating the detector.
 
+Fig.~\ref{fig:bdfd-samples} shows representative examples of all nine BDFD9 v3 classes. Horizontal LineMark and Vertical LineMark resemble the \emph{row} and \emph{col} defects in our production-line dataset, respectively (Fig.~\ref{fig:dataset-examples}). The Hole and Setup examples both resemble openings in our \emph{hole} class. BDFD9 v3 labels the large opening shown here as Setup, whereas the production-line dataset uses \emph{hole} for both small and large openings.
+
+\begin{figure*}[width=\textwidth,pos=!tb]
+\centering
+\includegraphics[width=\textwidth]{bdfd9_v3.png}
+\caption{Representative examples of the nine BDFD9 v3 defect classes~\cite{nath2026bdfd9}.}
+\label{fig:bdfd-samples}
+\end{figure*}
+
 \begin{table}[pos=!htbp]
 \caption{Training and edge-deployment settings.}
 \label{tab:implementation}
