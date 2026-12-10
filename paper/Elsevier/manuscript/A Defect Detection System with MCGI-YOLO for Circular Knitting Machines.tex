@@ -449,7 +449,7 @@ The class-level comparison in Table~\ref{tab:production-class} shows that \model
 
 \subsubsection{BDFD9 v3}
 \label{sec:bdfd9}
-We train and evaluate \model separately on BDFD9 v3 to assess detection across a wider range of fabric types and defect classes. As shown in Table~\ref{tab:bdfd-overall}, \model achieves the highest mAP@50 (89.8\%) and an mAP@50:95 of 45.5\%, compared with 85.4\% and 44.4\% for YOLOv8n, respectively. Recall increases from 81.4\% to 82.0\%. RT-DETRv2-R18vd attains the highest mAP@50:95 at 48.3\%. At its macro-F1 operating point (confidence 0.48367), \model achieves a macro F1 of 85.6\%. This checkpoint has 3.01 million parameters after inference-time fusion and requires 8.1 GFLOPs, with an inference throughput of 344 FPS on the RTX 3090.
+We train and evaluate \model separately on BDFD9 v3 to assess detection across a wider range of fabric types and defect classes. As shown in Table~\ref{tab:bdfd-overall}, \model achieves the highest mAP@50 (89.8\%) and an mAP@50:95 of 45.5\%, compared with 87.5\% and 43.4\% for YOLOv8n, respectively. Precision increases from 85.1\% to 91.2\%, with recall changing from 85.0\% to 82.0\%. RT-DETRv2-R18vd attains the highest mAP@50:95 at 48.3\%. At its macro-F1 operating point (confidence 0.48367), \model achieves a macro F1 of 85.6\%. This checkpoint has 3.01 million parameters after inference-time fusion and requires 8.1 GFLOPs, with an inference throughput of 344 FPS on the RTX 3090.
 
 \begin{table}[pos=!htbp]
 \caption{Overall detection accuracy on BDFD9 v3.}
@@ -471,14 +471,14 @@ RT-DETRv2-R18vd~\cite{rtdetrrepository} & 88.2 & 86.3 & 87.9 & \textbf{48.3} \\
 DETR-R50 & \textbf{91.4} & \underline{90.6} & 89.1 & 45.3 \\
 Deformable DETR-R50 & 90.7 & \textbf{91.7} & \underline{89.5} & \underline{46.4} \\
 Faster R-CNN-R50 & 89.8 & 86.7 & 88.6 & 40.2 \\
-YOLOv8n (Baseline) & \underline{91.2} & 81.4 & 85.4 & 44.4 \\
+YOLOv8n (Baseline) & 85.1 & 85.0 & 87.5 & 43.4 \\
 \midrule
 \model & \underline{91.2} & 82.0 & \textbf{89.8} & 45.5 \\
 \bottomrule
 \end{tabular*}
 \end{table}
 
-The class-level results in Table~\ref{tab:bdfd-class} show that AP@50:95 increases over YOLOv8n from 39.1\% to 54.2\% for Horizontal LineMark and from 31.3\% to 36.4\% for Vertical LineMark. The gains in both line-mark classes are consistent with the use of directional context to associate responses along elongated defects. AP@50:95 also increases for Hole (31.0\% to 31.5\%) and Oil Spot (66.6\% to 70.0\%). The class-level results for YOLOv9t, YOLOv10n, YOLO12n, YOLO26n, and DETR-R50 come from earlier runs and are excluded from the rankings.
+The class-level results in Table~\ref{tab:bdfd-class} show that AP@50:95 increases over YOLOv8n from 45.9\% to 54.2\% for Horizontal LineMark and from 30.8\% to 36.4\% for Vertical LineMark. The gains in both line-mark classes are consistent with the use of directional context to associate responses along elongated defects. AP@50:95 also increases for Hole (28.4\% to 31.5\%) and Yarn Dust (34.3\% to 38.2\%). The class-level results for YOLOv9t, YOLOv10n, YOLO12n, YOLO26n, and DETR-R50 come from earlier runs and are excluded from the rankings.
 
 \begin{table*}[width=\textwidth,pos=!tb]
 \caption{Per-class AP@50:95 on BDFD9 v3.}
@@ -493,16 +493,16 @@ Model & DropStitch & Hole & \shortstack[r]{Horizontal\\LineMark} & Knot & Oil Sp
 \midrule
 YOLOv9t & 54.7 & 26.3 & 46.1 & 25.3 & 72.8 & 58.5 & 47.0 & 29.9 & 34.1 \\
 YOLOv10n & 57.1 & 27.1 & 39.8 & 21.7 & 67.4 & 60.9 & 43.6 & 28.8 & 31.3 \\
-YOLO11n & \underline{55.4} & \textbf{33.5} & 49.6 & 19.5 & 71.5 & 63.2 & \textbf{52.1} & 28.5 & 30.9 \\
+YOLO11n & \textbf{55.4} & \textbf{33.5} & 49.6 & 19.5 & 71.5 & \underline{63.2} & \textbf{52.1} & 28.5 & 30.9 \\
 YOLO12n & 51.8 & 31.4 & 44.5 & 20.4 & 70.9 & 63.5 & 50.4 & 35.3 & 31.1 \\
 YOLO26n & 49.8 & 31.7 & 49.8 & 27.0 & 79.1 & 61.3 & 46.4 & 34.0 & 24.1 \\
 DETR-R50 & 55.3 & 21.9 & 53.8 & 24.7 & 90.0 & 55.9 & 52.3 & 32.8 & 17.1 \\
-Deformable DETR-R50 & 54.2 & 29.8 & \underline{58.5} & 22.0 & \underline{88.3} & \textbf{65.2} & 48.8 & 24.3 & 26.2 \\
+Deformable DETR-R50 & \underline{54.2} & 29.8 & \underline{58.5} & 22.0 & \underline{88.3} & \textbf{65.2} & 48.8 & 24.3 & 26.2 \\
 Faster R-CNN-R50 & 47.7 & \underline{31.5} & 35.3 & 18.8 & 73.3 & 57.3 & 40.9 & 28.5 & 28.6 \\
 RT-DETRv2-R18vd & 48.7 & \textbf{33.5} & \textbf{68.3} & 18.3 & \textbf{90.2} & 59.9 & 40.8 & \underline{33.7} & \textbf{41.1} \\
-YOLOv8n (Baseline) & \textbf{56.9} & 31.0 & 39.1 & \textbf{28.3} & 66.6 & \underline{65.1} & \underline{49.7} & 31.3 & 31.2 \\
+YOLOv8n (Baseline) & 45.5 & 28.4 & 45.9 & \underline{23.0} & 71.0 & 62.1 & \underline{49.2} & 30.8 & 34.3 \\
 \midrule
-\model & 46.9 & \underline{31.5} & 54.2 & \underline{23.2} & 70.0 & 62.4 & 47.2 & \textbf{36.4} & \underline{38.2} \\
+\model & 46.9 & \underline{31.5} & 54.2 & \textbf{23.2} & 70.0 & 62.4 & 47.2 & \textbf{36.4} & \underline{38.2} \\
 \bottomrule
 \end{tabular*}
 \end{table*}
