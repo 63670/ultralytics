@@ -555,16 +555,16 @@ We compare MCE with coordinate attention (CA)~\cite{hou2021coordinate}, the conv
 Module & Params & FLOPs & P & R & mAP@50 & mAP@50:95 & FPS \\
 \midrule
 None (YOLOv8n) & \textbf{3.01} & \textbf{8.1} & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
-CA & \textbf{3.01} & \textbf{8.1} & 93.7 & \underline{90.9} & 93.5 & 56.6 & 525 \\
-CBAM & \textbf{3.01} & \textbf{8.1} & \textbf{95.4} & \textbf{93.2} & \textbf{94.5} & \underline{63.1} & 453 \\
+CA & \textbf{3.01} & \textbf{8.1} & \textbf{100.0} & \underline{90.3} & 93.7 & 62.2 & 525 \\
+CBAM & \textbf{3.01} & \textbf{8.1} & \underline{95.4} & \textbf{93.2} & \textbf{94.5} & \underline{63.1} & 453 \\
 ECA & \textbf{3.01} & \textbf{8.1} & 85.0 & 89.7 & 91.3 & 59.0 & \underline{542} \\
 \midrule
-MCE & \textbf{3.01} & \textbf{8.1} & \underline{95.0} & 88.1 & \underline{94.1} & \textbf{63.8} & 531 \\
+MCE & \textbf{3.01} & \textbf{8.1} & 95.0 & 88.1 & \underline{94.1} & \textbf{63.8} & 531 \\
 \bottomrule
 \end{tabular*}
 \end{table*}
 
-MCE achieves the highest mAP@50:95 (63.8\%), improving on YOLOv8n by 5.5 percentage points. CBAM gives the highest mAP@50 (94.5\%). MCE improves mAP@50:95 over CBAM by approximately 0.8 percentage points and reaches 531 FPS compared with 453 FPS. ECA runs at 542 FPS and achieves 59.0\% mAP@50:95.
+MCE achieves the highest mAP@50:95 (63.8\%), improving on YOLOv8n by 5.5 percentage points. CA attains the highest precision (100.0\%), and CBAM gives the highest mAP@50 (94.5\%). MCE improves mAP@50:95 over CBAM by approximately 0.8 percentage points and reaches 531 FPS compared with 453 FPS. ECA runs at 542 FPS and achieves 59.0\% mAP@50:95.
 
 \subsubsection{Upsampling Operator Comparison}
 \label{sec:upsampling-comparison}
