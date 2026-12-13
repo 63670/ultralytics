@@ -449,7 +449,7 @@ The class-level comparison in Table~\ref{tab:production-class} shows that \model
 
 \subsubsection{BDFD9 v3}
 \label{sec:bdfd9}
-We train and evaluate \model separately on BDFD9 v3 to assess detection across a wider range of fabric types and defect classes. As shown in Table~\ref{tab:bdfd-overall}, \model achieves the highest mAP@50 (89.8\%) and an mAP@50:95 of 45.5\%, compared with 87.5\% and 43.4\% for YOLOv8n, respectively. Precision increases from 85.1\% to 91.2\%, with recall changing from 85.0\% to 82.0\%. RT-DETRv2-R18vd attains the highest mAP@50:95 at 48.3\%. At its macro-F1 operating point (confidence 0.48367), \model achieves a macro F1 of 85.6\%. This checkpoint has 3.01 million parameters after inference-time fusion and requires 8.1 GFLOPs, with an inference throughput of 344 FPS on the RTX 3090.
+To assess the generalizability of the detector design across datasets, we train and evaluate \model separately on BDFD9 v3, which covers a wider range of fabric types and defect classes. As shown in Table~\ref{tab:bdfd-overall}, \model achieves the highest mAP@50 (89.8\%) and an mAP@50:95 of 45.5\%, compared with 87.5\% and 43.4\% for YOLOv8n, respectively. Precision increases from 85.1\% to 91.2\%, with recall changing from 85.0\% to 82.0\%. RT-DETRv2-R18vd attains the highest mAP@50:95 at 48.3\%. At its macro-F1 operating point (confidence 0.48367), \model achieves a macro F1 of 85.6\%. This checkpoint has 3.01 million parameters after inference-time fusion and requires 8.1 GFLOPs, with an inference throughput of 344 FPS on the RTX 3090.
 
 \begin{table}[pos=!htbp]
 \caption{Overall detection accuracy on BDFD9 v3.}
@@ -478,7 +478,7 @@ YOLOv8n (Baseline) & 85.1 & 85.0 & 87.5 & 43.4 \\
 \end{tabular*}
 \end{table}
 
-The class-level results in Table~\ref{tab:bdfd-class} show that AP@50:95 increases over YOLOv8n from 45.9\% to 54.2\% for Horizontal LineMark and from 30.8\% to 36.4\% for Vertical LineMark. The gains in both line-mark classes are consistent with the use of directional context to associate responses along elongated defects. AP@50:95 also increases for Hole (28.4\% to 31.5\%) and Yarn Dust (34.3\% to 38.2\%). The class-level results for YOLOv9t, YOLOv10n, YOLO12n, and DETR-R50 come from earlier runs and are excluded from the rankings.
+In Table~\ref{tab:bdfd-class}, \model improves AP@50:95 over YOLOv8n by 8.2, 5.5, and 3.1 percentage points for Horizontal LineMark, Vertical LineMark, and Hole, respectively, based on unrounded scores. These categories are morphologically similar to the \emph{row}, \emph{col}, and \emph{hole} defects in CKFD, respectively. The gains in both line-mark classes are consistent with the use of directional context to associate responses along elongated defects. AP@50:95 also increases for Yarn Dust (34.3\% to 38.2\%). The class-level results for YOLOv9t, YOLOv10n, YOLO12n, and DETR-R50 come from earlier runs and are excluded from the rankings.
 
 \begin{table*}[width=\textwidth,pos=!tb]
 \caption{Per-class AP@50:95 on BDFD9 v3.}
