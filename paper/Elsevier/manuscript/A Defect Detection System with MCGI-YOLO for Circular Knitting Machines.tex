@@ -370,8 +370,6 @@ R &= \frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}},
 
 P, R, AP, and mAP values are reported as percentages. In Tables~\ref{tab:comparison}--\ref{tab:upsampling-comparison}, bold and underlining indicate the best and second-best comparable values in each column, respectively. Ties are determined at the displayed precision. Model parameters and FLOPs are reported in millions (M) and billions (G), respectively, and measured at $640\times640$ input resolution using each model's respective framework. FPS denotes model-inference throughput. It is measured with batch size 1 and $640\times640$ inputs using FP32 models on an RTX 3090 for detector comparisons and INT8 RKNN models on the RK3566 for deployment comparisons.
 
-We use the COCO protocol to evaluate bounding-box AP on both datasets. We compute macro-averaged precision and recall at an IoU threshold of 0.50.
-
 \subsection{Comparison With Other Detectors}
 \subsubsection{CKFD}
 \begin{table*}[width=\textwidth,pos=!tbp]
