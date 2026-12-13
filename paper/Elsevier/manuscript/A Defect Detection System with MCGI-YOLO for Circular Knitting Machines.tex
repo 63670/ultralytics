@@ -307,7 +307,7 @@ CKFD comprises 403 images with 468 annotated instances of horizontal defects (\e
 
 BDFD9 v3~\cite{nath2026bdfd9} is a public dataset of 1,088 images of knitted and woven fabrics captured with smartphones under ambient lighting at four garment factories in Bangladesh. Its 1,388 annotated instances span nine classes: DropStitch, Hole, Horizontal LineMark, Knot, Oil Spot, Setup, Slub, Vertical LineMark, and Yarn Dust. The dataset provides both bounding boxes and segmentation polygons. We use the bounding-box annotations and the published split of 726 training, 220 validation, and 142 test images, with 162 instances in the test set. The published split is stratified by defect class and keeps near-duplicate and burst images within the same split. The broader set of defect classes and the different imaging conditions provide a complementary benchmark for evaluating the detector.
 
-Fig.~\ref{fig:bdfd-samples} shows representative examples of all nine BDFD9 v3 classes. Horizontal LineMark and Vertical LineMark resemble the \emph{row} and \emph{col} defects in CKFD, respectively (Fig.~\ref{fig:dataset-examples}). The Hole and Setup examples both resemble openings in our \emph{hole} class. BDFD9 v3 labels the large opening shown here as Setup, while CKFD uses \emph{hole} for both small and large openings.
+Fig.~\ref{fig:bdfd-samples} shows representative examples of all nine BDFD9 v3 classes. Horizontal LineMark and Vertical LineMark resemble the \emph{row} and \emph{col} defects in CKFD, respectively (Fig.~\ref{fig:dataset-examples}). BDFD9 v3 labels small openings as Hole and large openings as Setup, as illustrated in the figure. In CKFD, openings of both sizes share the \emph{hole} label.
 
 \begin{figure*}[width=\textwidth,pos=!tb]
 \centering
@@ -478,7 +478,7 @@ YOLOv8n (Baseline) & 85.1 & 85.0 & 87.5 & 43.4 \\
 \end{tabular*}
 \end{table}
 
-In Table~\ref{tab:bdfd-class}, \model improves AP@50:95 over YOLOv8n by 8.2, 5.5, and 3.1 percentage points for Horizontal LineMark, Vertical LineMark, and Hole, respectively, based on unrounded scores. These categories are morphologically similar to the \emph{row}, \emph{col}, and \emph{hole} defects in CKFD, respectively. The gains in both line-mark classes are consistent with the use of directional context to associate responses along elongated defects. AP@50:95 also increases for Yarn Dust (34.3\% to 38.2\%). The class-level results for YOLOv9t, YOLOv10n, YOLO12n, and DETR-R50 come from earlier runs and are excluded from the rankings.
+In Table~\ref{tab:bdfd-class}, \model improves AP@50:95 over YOLOv8n by 8.2, 5.5, 3.1, and 0.4 percentage points for Horizontal LineMark, Vertical LineMark, Hole, and Setup, respectively, based on unrounded scores. The two line-mark classes resemble CKFD's \emph{row} and \emph{col} defects, respectively. Hole and Setup resemble the small and large openings grouped under CKFD's \emph{hole} label. The gains in both line-mark classes are consistent with the use of directional context to associate responses along elongated defects. AP@50:95 also increases for Yarn Dust (34.3\% to 38.2\%). The class-level results for YOLOv9t, YOLOv10n, YOLO12n, and DETR-R50 come from earlier runs and are excluded from the rankings.
 
 \begin{table*}[width=\textwidth,pos=!tb]
 \caption{Per-class AP@50:95 on BDFD9 v3.}
