@@ -529,15 +529,15 @@ Fig.~\ref{fig:bdfd-qualitative} shows ground-truth annotations and detector pred
 \toprule
 Baseline & MCE & GIU & P & R & mAP@50 & mAP@50:95 & Params & FLOPs \\
 \midrule
-$\checkmark$ & $\times$     & $\times$     & 89.4 & 81.1 & 90.5 & 58.4 & \textbf{3.01} & \textbf{8.1} \\
-$\checkmark$ & $\checkmark$ & $\times$     & 93.6 & 87.8 & 93.9 & \underline{63.6} & \textbf{3.01} & \underline{8.2} \\
-$\checkmark$ & $\times$     & $\checkmark$ & \underline{95.7} & \underline{90.9} & \underline{94.4} & 63.0 & \textbf{3.01} & \underline{8.2} \\
-$\checkmark$ & $\checkmark$ & $\checkmark$ & \textbf{96.1} & \textbf{94.3} & \textbf{97.2} & \textbf{65.5} & \underline{3.02} & \underline{8.2} \\
+$\checkmark$ & $\times$     & $\times$     & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{3.01} & \textbf{8.1} \\
+$\checkmark$ & $\checkmark$ & $\times$     & 95.0 & 88.1 & 94.1 & \underline{63.8} & \textbf{3.01} & \textbf{8.1} \\
+$\checkmark$ & $\times$     & $\checkmark$ & \underline{96.9} & \underline{90.9} & \underline{95.4} & 63.3 & \textbf{3.01} & \textbf{8.1} \\
+$\checkmark$ & $\checkmark$ & $\checkmark$ & \textbf{97.0} & \textbf{94.3} & \textbf{97.3} & \textbf{65.5} & \textbf{3.01} & \textbf{8.1} \\
 \bottomrule
 \end{tabular*}
 \end{table*}
 
-Table~\ref{tab:ablation} compares the four variants under a common evaluation protocol. The baseline is YOLOv8n, and $\checkmark$ and $\times$ denote enabled and disabled components, respectively. Adding MCE or GIU alone improves mAP@50:95 by 5.2 or 4.6 percentage points, respectively. Combining both modules yields 97.2\% mAP@50 and 65.5\% mAP@50:95, exceeding the best single-module result by 2.8 and 1.9 percentage points on the respective metrics.
+Table~\ref{tab:ablation} compares the four variants under a common evaluation protocol. The baseline is YOLOv8n, and $\checkmark$ and $\times$ denote enabled and disabled components, respectively. Adding MCE or GIU alone improves mAP@50:95 by 5.5 and 5.0 percentage points, respectively. Combining both modules yields 97.3\% mAP@50 and 65.5\% mAP@50:95, exceeding the best single-module results by 1.9 and 1.7 percentage points, respectively. Gains are calculated from unrounded scores.
 
 \subsubsection{Backbone Module Comparison}
 \label{sec:backbone-module-comparison}
