@@ -554,10 +554,10 @@ We compare MCE with coordinate attention (CA)~\cite{hou2021coordinate}, the conv
 \toprule
 Module & Params & FLOPs & P & R & mAP@50 & mAP@50:95 & FPS \\
 \midrule
-None (YOLOv8n) & \textbf{3.01} & \textbf{8.1} & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
-CA & \textbf{3.01} & \textbf{8.1} & \textbf{100.0} & \underline{90.3} & 93.7 & 62.2 & 525 \\
-CBAM & \textbf{3.01} & \textbf{8.1} & \underline{95.4} & \textbf{93.2} & \textbf{94.5} & \underline{63.1} & 453 \\
-ECA & \textbf{3.01} & \textbf{8.1} & 85.0 & 89.7 & 91.3 & 59.0 & \underline{542} \\
+None (YOLOv8n)~\cite{ultralytics2023} & \textbf{3.01} & \textbf{8.1} & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
+CA~\cite{hou2021coordinate} & \textbf{3.01} & \textbf{8.1} & \textbf{100.0} & \underline{90.3} & 93.7 & 62.2 & 525 \\
+CBAM~\cite{woo2018cbam} & \textbf{3.01} & \textbf{8.1} & \underline{95.4} & \textbf{93.2} & \textbf{94.5} & \underline{63.1} & 453 \\
+ECA~\cite{wang2020ecanet} & \textbf{3.01} & \textbf{8.1} & 85.0 & 89.7 & 91.3 & 59.0 & \underline{542} \\
 \midrule
 MCE & \textbf{3.01} & \textbf{8.1} & 95.0 & 88.1 & \underline{94.1} & \textbf{63.8} & 531 \\
 \bottomrule
@@ -581,10 +581,10 @@ We compare GIU with nearest-neighbor interpolation, bilinear interpolation, CARA
 \toprule
 Upsampling & Params & FLOPs & P & R & mAP@50 & mAP@50:95 & FPS \\
 \midrule
-Nearest (YOLOv8n) & \textbf{3.01} & \textbf{8.1} & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
+Nearest (YOLOv8n)~\cite{ultralytics2023} & \textbf{3.01} & \textbf{8.1} & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
 Bilinear & \textbf{3.01} & \textbf{8.1} & \textbf{96.9} & 87.5 & 92.1 & 59.1 & \underline{535} \\
-CARAFE & 3.15 & \underline{8.4} & \underline{95.9} & \underline{90.3} & \textbf{96.2} & \textbf{64.3} & 377 \\
-DySample & \underline{3.02} & \textbf{8.1} & 89.4 & \textbf{90.9} & 93.5 & 59.4 & 508 \\
+CARAFE~\cite{wang2019carafe} & 3.15 & \underline{8.4} & \underline{95.9} & \underline{90.3} & \textbf{96.2} & \textbf{64.3} & 377 \\
+DySample~\cite{liu2023dysample} & \underline{3.02} & \textbf{8.1} & 89.4 & \textbf{90.9} & 93.5 & 59.4 & 508 \\
 \midrule
 GIU & \textbf{3.01} & \textbf{8.1} & \textbf{96.9} & \textbf{90.9} & \underline{95.4} & \underline{63.3} & 506 \\
 \bottomrule
