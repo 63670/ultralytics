@@ -475,7 +475,7 @@ YOLOv8n (Baseline) & 85.1 & 85.0 & 87.5 & 43.4 \\
 \end{tabular*}
 \end{table}
 
-In Table~\ref{tab:bdfd-class}, \model outperforms YOLOv8n in AP@50:95 by 8.2, 5.5, 3.1, and 0.4 percentage points for Horizontal LineMark, Vertical LineMark, Hole, and Setup, respectively. The two line-mark classes resemble CKFD's \emph{row} and \emph{col} defects, respectively. Hole and Setup resemble the small and large openings grouped under CKFD's \emph{hole} label. The gains in both line-mark classes are consistent with the use of directional context to associate responses along elongated defects. AP@50:95 also increases for Yarn Dust (34.3\% to 38.2\%).
+In Table~\ref{tab:bdfd-class}, \model outperforms YOLOv8n in AP@50:95 by 8.2, 5.5, 3.1, and 0.4 percentage points for Horizontal LineMark, Vertical LineMark, Hole, and Setup, respectively. The two line-mark classes resemble CKFD's \emph{row} and \emph{col} defects, respectively. Hole and Setup resemble the small and large openings grouped under CKFD's \emph{hole} label. The gains in both line-mark classes are consistent with the use of directional context to associate responses along elongated defects. \model ranks first for Vertical LineMark (36.4\%) and second for Yarn Dust (38.2\%, compared with 34.3\% for YOLOv8n).
 
 \begin{table*}[width=\textwidth,pos=!tb]
 \caption{Per-class AP@50:95 on BDFD9 v3.}
@@ -488,18 +488,18 @@ In Table~\ref{tab:bdfd-class}, \model outperforms YOLOv8n in AP@50:95 by 8.2, 5.
 \toprule
 Model & DropStitch & Hole & \shortstack[r]{Horizontal\\LineMark} & Knot & Oil Spot & Setup & Slub & \shortstack[r]{Vertical\\LineMark} & Yarn Dust \\
 \midrule
-YOLOv9t & 54.7 & 26.3 & 46.1 & 25.3 & 72.8 & 58.5 & 47.0 & 29.9 & 34.1 \\
-YOLOv10n & 57.1 & 27.1 & 39.8 & 21.7 & 67.4 & 60.9 & 43.6 & 28.8 & 31.3 \\
-YOLO11n & \underline{48.7} & \textbf{34.1} & 44.5 & 22.4 & 69.8 & 61.2 & \textbf{54.3} & 30.3 & 34.1 \\
-YOLO12n & 51.8 & 31.4 & 44.5 & 20.4 & 70.9 & 63.5 & 50.4 & 35.3 & 31.1 \\
-YOLO26n & 48.5 & 28.7 & 51.2 & \textbf{25.0} & 75.8 & 60.3 & 42.2 & \underline{35.2} & 32.4 \\
-DETR-R50 & 55.3 & 21.9 & 53.8 & 24.7 & 90.0 & 55.9 & 52.3 & 32.8 & 17.1 \\
-Deformable DETR-R50 & \textbf{54.2} & 29.8 & \underline{58.5} & 22.0 & \underline{88.3} & \textbf{65.2} & 48.8 & 24.3 & 26.2 \\
+YOLOv9t & 54.7 & 26.3 & 46.1 & \textbf{25.3} & 72.8 & 58.5 & 47.0 & 29.9 & 34.1 \\
+YOLOv10n & \textbf{57.1} & 27.1 & 39.8 & 21.7 & 67.4 & 60.9 & 43.6 & 28.8 & 31.3 \\
+YOLO11n & 48.7 & \textbf{34.1} & 44.5 & 22.4 & 69.8 & 61.2 & \textbf{54.3} & 30.3 & 34.1 \\
+YOLO12n & 51.8 & 31.4 & 44.5 & 20.4 & 70.9 & \underline{63.5} & 50.4 & \underline{35.3} & 31.1 \\
+YOLO26n & 48.5 & 28.7 & 51.2 & \underline{25.0} & 75.8 & 60.3 & 42.2 & 35.2 & 32.4 \\
+DETR-R50 & \underline{55.3} & 21.9 & 53.8 & 24.7 & \underline{90.0} & 55.9 & \underline{52.3} & 32.8 & 17.1 \\
+Deformable DETR-R50 & 54.2 & 29.8 & \underline{58.5} & 22.0 & 88.3 & \textbf{65.2} & 48.8 & 24.3 & 26.2 \\
 Faster R-CNN-R50 & 47.7 & 31.5 & 35.3 & 18.8 & 73.3 & 57.3 & 40.9 & 28.5 & 28.6 \\
-RT-DETRv2-R18vd & \underline{48.7} & \underline{33.5} & \textbf{68.3} & 18.3 & \textbf{90.2} & 59.9 & 40.8 & 33.7 & \textbf{41.1} \\
-YOLOv8n (Baseline) & 45.5 & 28.4 & 45.9 & 23.0 & 71.0 & 62.1 & \underline{49.2} & 30.8 & 34.3 \\
+RT-DETRv2-R18vd & 48.7 & \underline{33.5} & \textbf{68.3} & 18.3 & \textbf{90.2} & 59.9 & 40.8 & 33.7 & \textbf{41.1} \\
+YOLOv8n (Baseline) & 45.5 & 28.4 & 45.9 & 23.0 & 71.0 & 62.1 & 49.2 & 30.8 & 34.3 \\
 \midrule
-\model & 46.9 & 31.5 & 54.2 & \underline{23.2} & 70.0 & \underline{62.4} & 47.2 & \textbf{36.4} & \underline{38.2} \\
+\model & 46.9 & 31.5 & 54.2 & 23.2 & 70.0 & 62.4 & 47.2 & \textbf{36.4} & \underline{38.2} \\
 \bottomrule
 \end{tabular*}
 \end{table*}
