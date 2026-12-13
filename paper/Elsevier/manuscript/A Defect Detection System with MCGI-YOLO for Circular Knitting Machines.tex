@@ -99,12 +99,11 @@ To address these issues, machine-vision-based fabric inspection systems have bee
 To this end, we have developed a defect detection system embedded directly into circular-knitting production. At the hardware level, the system integrates a global-shutter camera, LED illumination, coaxial serializer/deserializer (SerDes) transmission, a Hall sensor for rotation-activated detection, and an edge computing device, together with interfaces for local machine stopping and remote alarm notification. At the algorithmic level, guided by systematic observations of defect morphologies arising during the knitting process, we propose \model, a lightweight fabric defect detector. The detector incorporates a morphology-aware context encoding (MCE) module to capture the extended spatial continuity of horizontal and vertical elongated defects, and a gated interpolation upsampling (GIU) module to enable content-adaptive feature reconstruction for defects of diverse shapes and scales. The integrated hardware and lightweight detector are designed to support scalable real-time defect detection on circular knitting machines in the textile industry.
 
 The main contributions of our work are as follows:
-\begin{enumerate}
-  \renewcommand{\labelenumi}{\arabic{enumi})}
+\begin{itemize}[\textbullet]
   \item We design and implement dedicated inspection hardware for circular knitting machines, integrating the power supply, global-shutter camera, controllable LED illumination, SerDes transmission, rotation sensing, and an edge-processing board with machine stop interface.
   \item We propose \model, a lightweight fabric defect detector incorporating a morphology-aware context encoding (MCE) module and a gated interpolation upsampling (GIU) module tailored to knitting defect characteristics.
   \item We evaluate INT8 deployment on the edge device in terms of detection accuracy and inference throughput, providing experimental evidence to support scalable real-time defect detection on circular knitting machines.
-\end{enumerate}
+\end{itemize}
 
 The remainder of this paper is organized as follows. Section~\ref{sec:related-work} reviews fabric inspection systems and defect detection algorithms. Section~\ref{sec:system-design} describes the hardware design and operational workflow. Section~\ref{sec:method} presents the defect morphology analysis and \model. Section~\ref{sec:results} reports detector comparisons on two datasets, component ablations, and on-device evaluation. Section~\ref{sec:conclusion} concludes the paper.
 
