@@ -171,7 +171,7 @@ f_{\min}=\frac{\pi D}{wT}
 \label{sec:hardware-implementation}
 \begin{figure*}[width=\textwidth,pos=!tbp]
 \centering
-\includegraphics[width=0.98\textwidth]{fig4.png}
+\includegraphics[width=0.95\textwidth]{fig4.png}
 \caption{System hardware: (a) camera with LED illumination, (b) camera interface board, and (c) RK3566 edge board.}
 \label{fig:hardware}
 \end{figure*}
@@ -180,7 +180,7 @@ Based on the design requirements of the subsystems described above, we develop t
 
 \begin{figure*}[width=\textwidth,pos=!tbp]
 \centering
-\includegraphics[width=0.98\textwidth]{fig5.png}
+\includegraphics[width=0.94\textwidth]{fig5.png}
 \caption{System installation on a circular knitting machine at Dongguan Minghai Textile Co., Ltd.}
 \label{fig:system}
 \end{figure*}
@@ -193,14 +193,14 @@ Fig.~\ref{fig:dataset-examples} shows representative defects from the Circular K
 
 \begin{figure*}[width=\textwidth,pos=!tb]
 \centering
-\includegraphics[width=0.92\textwidth]{fig6.png}
+\includegraphics[width=0.90\textwidth]{fig6.png}
 \caption{Representative annotated defects in CKFD.}
 \label{fig:dataset-examples}
 \end{figure*}
 
 \begin{figure*}[width=\textwidth,pos=!tb]
 \centering
-\includegraphics[width=0.96\textwidth]{fig7.png}
+\includegraphics[width=0.93\textwidth]{fig7.png}
 \caption{Centered bounding-box distributions by defect category and for all defects in CKFD.}
 \label{fig:annotation-shapes}
 \end{figure*}
@@ -210,7 +210,7 @@ Based on the fabric defect morphology analysis in Section~\ref{sec:defect-morpho
 
 \begin{figure*}[width=\textwidth,pos=!tb]
 \centering
-\includegraphics[width=\textwidth]{fig8.png}
+\includegraphics[width=0.91\textwidth]{fig8.png}
 \caption{Architecture of \model.}
 \label{fig:network}
 \end{figure*}
@@ -345,7 +345,7 @@ Model input
 \label{sec:implementation}
 Table~\ref{tab:implementation} summarizes the training and deployment settings. \model and its component variants use the same training settings as the YOLOv8n baseline. The ablation variants and the baseline are initialized from \texttt{yolov8n.pt}. Other comparison models use available pretrained checkpoints from their respective implementations.
 
-\Needspace{9\baselineskip}
+\Needspace{6\baselineskip}
 \subsubsection{Evaluation Metrics}
 \label{sec:evaluation}
 Intersection over union (IoU) measures the overlap between predicted and ground-truth bounding boxes as the ratio of their intersection area to their union area. Precision (P), recall (R), average precision (AP), and mean average precision (mAP) are defined as:
@@ -423,7 +423,7 @@ YOLOv8n (Baseline) & 62.7 & 52.8 & 59.5 \\
 
 \begin{figure*}[width=\textwidth,pos=!t]
 \centering
-\includegraphics[width=0.81\textwidth]{fig10.png}
+\includegraphics[width=0.88\textwidth]{fig10.png}
 \caption{Qualitative comparison of detector results on CKFD.}
 \label{fig:qualitative}
 \end{figure*}
@@ -503,9 +503,9 @@ YOLOv8n (Baseline) & 45.5 & 28.4 & 45.9 & 23.0 & 71.0 & 62.1 & 49.2 & 30.8 & 34.
 
 In Fig.~\ref{fig:bdfd-qualitative}, \model locates the faint horizontal line in the first row that YOLOv8n misses. It also detects both parallel vertical marks in the fifth row, while the baseline detects only one. In the seventh row, \model detects all three DropStitch defects individually, including the middle defect missed by the baseline. These examples illustrate the need to preserve the extent of elongated marks and distinguish nearby compact defects against the fabric texture.
 
-\begin{figure*}[width=\textwidth,pos=t]
+\begin{figure*}[width=\textwidth,pos=!tb]
 \centering
-\includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{bdfd9v3_compare.jpg}
+\includegraphics[width=0.90\textwidth,height=0.70\textheight,keepaspectratio]{bdfd9v3_compare.jpg}
 \caption{Qualitative comparison on BDFD9 v3.}
 \label{fig:bdfd-qualitative}
 \end{figure*}
@@ -589,9 +589,8 @@ With the backbone fixed, replacing nearest-neighbor interpolation with bilinear 
 
 \subsection{Model Deployment and On-Device Performance}
 \label{sec:deployment}
-To deploy \model on the RK3566 edge device, we export the trained model to ONNX with a fixed input size of $640\times640$ and convert it to INT8 RKNN using RKNN-Toolkit2~\cite{rockchiptoolkit2}. On the CKFD test set, the INT8 detector retains most of its full-precision accuracy: mAP@50 changes from 97.3\% to 96.7\% and mAP@50:95 from 65.5\% to 64.0\%. The deployed \model outperforms the INT8 YOLOv8n baseline by 6.5 and 6.7 percentage points on the two mAP metrics, respectively (Table~\ref{tab:rknn-deployment}). On the RK3566, \model and YOLOv8n achieve model-inference throughputs of 23 and 33 FPS, respectively. The measured throughput of \model is 2.3 times the 10 FPS design target derived in Section~\ref{sec:coverage} from the specified machine speed and camera field of view, providing headroom for model inference under these operating conditions.
 
-\begin{table}[pos=!htbp]
+\begin{table}[pos=!htb]
 \caption{Accuracy and inference throughput of INT8 models deployed on the RK3566.}
 \label{tab:rknn-deployment}
 \centering
@@ -608,6 +607,7 @@ YOLOv8n & 88.3 & 81.3 & 90.2 & 57.3 & \textbf{33} \\
 \end{tabular*}
 \renewcommand{\arraystretch}{1.0}
 \end{table}
+To deploy \model on the RK3566 edge device, we export the trained model to ONNX with a fixed input size of $640\times640$ and convert it to INT8 RKNN using RKNN-Toolkit2~\cite{rockchiptoolkit2}. On the CKFD test set, the INT8 detector retains most of its full-precision accuracy: mAP@50 changes from 97.3\% to 96.7\% and mAP@50:95 from 65.5\% to 64.0\%. The deployed \model outperforms the INT8 YOLOv8n baseline by 6.5 and 6.7 percentage points on the two mAP metrics, respectively (Table~\ref{tab:rknn-deployment}). On the RK3566, \model and YOLOv8n achieve model-inference throughputs of 23 and 33 FPS, respectively. The measured throughput of \model is 2.3 times the 10 FPS design target derived in Section~\ref{sec:coverage} from the specified machine speed and camera field of view, providing headroom for model inference under these operating conditions.
 
 \section{Conclusion}
 \label{sec:conclusion}
