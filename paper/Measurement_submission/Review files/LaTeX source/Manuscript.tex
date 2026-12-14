@@ -1,0 +1,602 @@
+\documentclass[a4paper,fleqn,doubleblind]{cas-dc}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{microtype}
+\usepackage{placeins}
+\usepackage{needspace}
+\usepackage{xurl}
+\usepackage[nospread]{flushend}
+\hypersetup{hidelinks}
+\setlength{\emergencystretch}{1em}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\setlength{\textfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{6pt plus 2pt minus 2pt}
+\renewcommand{\floatpagefraction}{0.75}
+\renewcommand{\dbltopfraction}{0.78}
+\renewcommand{\dblfloatpagefraction}{0.75}
+\makeatletter
+\def\@dbflt#1{%
+  \@ifnextchar[{\@xdblfloat{#1}}{%
+    \edef\reserved@a{\noexpand\@xdblfloat{#1}[\csname fps@#1\endcsname]}%
+    \reserved@a}}
+\makeatother
+\graphicspath{{figures/}}
+\newcommand{\model}{MCGI-YOLO\xspace}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\begin{document}
+\let\WriteBookmarks\relax
+\let\printorcid\relax
+\shorttitle{A Defect Detection System with MCGI-YOLO for Circular Knitting Machines}
+\shortauthors{}
+
+\title[mode=title]{A Defect Detection System with MCGI-YOLO for Circular Knitting Machines}
+
+\begin{abstract}
+Conventional fabric inspection is typically performed after knitting, meaning that persistent needle or yarn abnormalities often accumulate substantial material waste before discovery. To address this issue, we present a defect detection system that integrates real-time inspection directly into the circular knitting process. The system combines rotation-activated detection, image acquisition, edge inference, and local machine stop control to limit defective fabric production. To enable efficient inference on resource-constrained edge devices, we propose \model, a lightweight detector guided by systematic observations of knitting defect morphologies. It incorporates a morphology-aware context encoding (MCE) module to capture the spatial continuity of elongated horizontal and vertical defects, and a gated interpolation upsampling (GIU) module for content-adaptive feature reconstruction across diverse scales. On the Circular Knitting Fabric Defect (CKFD) dataset, which we collected on a circular knitting production line, \model achieves 97.3\% mAP@50 and 65.5\% mAP@50:95, outperforming YOLOv8n by 6.8 and 7.1 percentage points, respectively. On the public BDFD9 v3 dataset, \model achieves 89.8\% mAP@50 and 45.5\% mAP@50:95, outperforming YOLOv8n by 2.3 and 2.2 percentage points, respectively. The INT8 model attains 96.7\% mAP@50 on CKFD and achieves a model-inference throughput of 23 FPS on the edge device. These results demonstrate the potential of the proposed system for scalable real-time defect detection on circular knitting machines in the textile industry.
+\end{abstract}
+\begin{keywords}
+Circular knitting machine \sep Edge computing \sep Fabric defect detection \sep Morphology-aware context encoding (MCE) \sep Gated interpolation upsampling (GIU) \sep YOLO
+\end{keywords}
+\maketitle
+\hypersetup{pdfauthor={}}
+\setlength{\abovedisplayskip}{5pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{5pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{0pt plus 2pt}
+\setlength{\belowdisplayshortskip}{3pt plus 2pt minus 2pt}
+
+\section{Introduction}
+Circular knitting machines are key production equipment for high-volume weft-knit fabric, which is widely used in everyday clothing such as T-shirts and sportswear \cite{cottonworksKnitBasics,woolmarkCircularKnitting,cottonworksSingleDouble}. The International Textile Manufacturers Federation reported approximately 24,500 global shipments of circular knitting machines in 2025 \cite{itmf2025press}. Globally, approximately 92 million tonnes of textile waste are generated annually, highlighting the importance of reducing avoidable material losses \cite{unep2025textilewaste}. In circular knitting, persistent needle or yarn abnormalities can produce repeated defects that accumulate substantial fabric waste and economic losses before they are discovered \cite{takeuchi2018knitted,akter2022material,xiang2023hooknet}.
+
+Conventional fabric inspection typically separates production from quality control: completed fabric rolls are transferred to dedicated inspection machines, where operators examine the moving cloth under illumination, as illustrated in Fig.~\ref{fig:traditional-inspection} \cite{kumar2008survey}. This manual inspection workflow has several limitations. First, prolonged visual inspection easily causes operator fatigue, increasing the risk of missed defects. Second, human judgment is inherently subjective, making it difficult to establish consistent inspection standards and leading to both missed detections and false alarms \cite{xu2025zdm}. Third, manual inspection is relatively inefficient and struggles to keep pace with high-speed knitting production.
+
+\begin{figure*}[width=\textwidth,pos=!tbp]
+\centering
+\includegraphics[width=\textwidth]{Figure_1.png}
+\caption{Conventional post-production fabric inspection workflow.}
+\label{fig:traditional-inspection}
+\end{figure*}
+
+To address these issues, machine-vision-based fabric inspection systems have been proposed, in which cameras and processing units are installed on inspection machines to replace human observation \cite{kumar2008survey,machado2025edgefabric}. Although such systems mitigate the drawbacks of manual inspection, they still operate as post-production inspection: defects are identified only after the fabric has been produced, by which time substantial defective material may already have accumulated, resulting in economic loss. Therefore, real-time inspection during the knitting process, coupled with machine stop control, is needed to detect developing defects and trigger timely intervention.
+
+To this end, we have developed a defect detection system embedded directly into circular-knitting production. At the hardware level, the system integrates a global-shutter camera, LED illumination, coaxial serializer/deserializer (SerDes) transmission, a Hall sensor for rotation-activated detection, and an edge computing device, together with interfaces for local machine stopping and remote alarm notification. At the algorithmic level, guided by systematic observations of defect morphologies arising during the knitting process, we propose \model, a lightweight fabric defect detector. The detector incorporates a morphology-aware context encoding (MCE) module to capture the extended spatial continuity of horizontal and vertical elongated defects, and a gated interpolation upsampling (GIU) module to enable content-adaptive feature reconstruction for defects of diverse shapes and scales. The integrated hardware and lightweight detector are designed to support scalable real-time defect detection on circular knitting machines in the textile industry.
+
+The main contributions of our work are as follows:
+\begin{itemize}[\textbullet]
+  \item We design and implement dedicated inspection hardware for circular knitting machines, integrating the power supply, global-shutter camera, controllable LED illumination, SerDes transmission, rotation sensing, and an edge-processing board with machine stop interface.
+  \item We propose \model, a lightweight fabric defect detector incorporating a morphology-aware context encoding (MCE) module and a gated interpolation upsampling (GIU) module tailored to knitting defect characteristics.
+  \item We evaluate INT8 deployment on the edge device in terms of detection accuracy and inference throughput, providing experimental evidence to support scalable real-time defect detection on circular knitting machines.
+\end{itemize}
+
+The remainder of this paper is organized as follows. Section~\ref{sec:related-work} reviews fabric inspection systems and defect detection algorithms. Section~\ref{sec:system-design} describes the hardware design and operational workflow. Section~\ref{sec:method} presents the defect morphology analysis and \model. Section~\ref{sec:results} reports detector comparisons on two datasets, component ablations, and on-device evaluation. Section~\ref{sec:conclusion} concludes the paper.
+
+\section{Related Work}
+\label{sec:related-work}
+\subsection{Fabric Inspection Systems}
+Offline fabric inspection examines produced fabric on inspection or winding machines by integrating image acquisition, illumination, and defect recognition. Barman et al. installed a Haar-wavelet processing and random-forest classification system on a fabric inspection machine operating at 30 m/min \cite{barman2022inspectionmachine}, and Kuo et al. combined a CMOS camera, front and back illumination, and SVM classification to detect eight woven-fabric defect types on a winding machine at 20 m/min \cite{kuo2022woveninspection}. More recent systems apply deep learning to offline fabric inspection. Machado et al. installed cameras above a fabric rolling line and deployed YOLO11n on a Jetson Orin Nano to inspect solid-color cotton and linen fabrics \cite{machado2025edgefabric}. Zhao et al. deployed an edge--cloud collaborative system on a fabric inspection machine, with real-time detection at the edge and cloud-based data management and algorithm adaptation through transfer learning \cite{zhao2020edgecloud}.
+
+These automated systems overcome several limitations of manual inspection, including operator fatigue, subjective judgment, and low inspection efficiency. However, offline inspection requires imaging the full fabric width and length, often relying on line-scan cameras, high-resolution area-scan cameras, or multiple cameras with image stitching. Such configurations can increase imaging hardware costs and generate large image data volumes, imposing substantial processing demands and raising overall equipment costs. More importantly, because inspection occurs after fabric production, defects arising during knitting may continue to accumulate before they are identified.
+
+On-machine defect detection brings recognition closer to fabric formation and enables earlier intervention. Saeidi et al. implemented Gabor-wavelet analysis and neural-network classification on a circular knitting machine \cite{saeidi2005vision}. \c{C}elik et al. combined image acquisition, illumination, encoder-based synchronization, and a desktop computer connected over Ethernet for CNN-based defect classification during circular knitting \cite{celik2022circular}. These studies demonstrate the feasibility of on-machine inspection. However, the desktop-based implementation relies on a general-purpose computing platform rather than a processing unit designed specifically for circular knitting. Such platforms carry relatively high hardware costs and require additional interface hardware and cabling to integrate image acquisition, illumination control, data transmission, and machine stop interface. This increases installation effort and per-machine cost, complicating deployment at scale. These constraints highlight the textile industry's need for a low-cost, highly integrated inspection device tailored to circular knitting machines, combining image acquisition, edge inference, and machine stop control to support scalable deployment.
+
+\subsection{Fabric Defect Detection Algorithms}
+Fabric defect detection requires distinguishing local abnormalities from regular, directionally structured fabric textures. Early methods relied on handcrafted features derived from statistical analysis, spectral transforms, or analytical models \cite{kumar2008survey,ngan2011review}. Although effective under relatively controlled conditions, these methods often depend on predefined texture representations, limiting their adaptability to variations in fabric patterns and defect morphology. Deep learning-based detectors overcome some of these limitations through learned feature representations. Among them, YOLO-based methods combine defect localization with efficient inference, making them suitable candidates for on-machine defect detection \cite{redmon2016yolo}.
+
+Recent studies have improved detection performance through enhanced feature extraction and multiscale fusion. FA-YOLO combines receptive-field enhancement, attention, and adaptive spatial feature fusion \cite{yu2024fayolo}, while DGHR-YOLO introduces deformable convolution and a high-level screening feature pyramid \cite{zhang2025dghr}. Attention-based multiscale feature fusion enhances weak defect responses through intralayer enhancement and cross-layer interaction \cite{zhao2024amff}. JDCBL combines contextual Transformer features with balanced contrastive learning to address scale variation and long-tailed defect categories \cite{an2025jdcbl}. For elongated and tilted fabric defects, RRNet employs position-guided fusion and multiscale rotation-guided strip coupling \cite{wang2026rrnet}. Although these methods improve feature representation and detection performance, incorporating attention mechanisms, deformable convolutions, Transformers, and complex multiscale fusion can introduce additional computational and memory overhead. Such overhead is particularly relevant to continuous defect detection on resource-constrained edge processors. Therefore, effective on-machine detection requires balancing morphology-aware feature extraction, multiscale feature reconstruction, and computational efficiency to support practical industrial deployment.
+
+\section{Fabric Defect Detection System}
+\label{sec:system-design}
+\subsection{System Overview}
+\label{sec:system-overview}
+\begin{figure*}[width=\textwidth,pos=!tbp]
+\centering
+\includegraphics[width=1.0\textwidth]{Figure_2.png}
+\caption{Overview of the proposed defect detection system.}
+\label{fig:interactions}
+\end{figure*}
+
+We design and implement a dedicated defect detection system for circular knitting machines, as shown in Fig.~\ref{fig:interactions}. The operational workflow begins when the operator starts the machine. The Hall sensor detects machine rotation and triggers the edge device to activate the camera and LED illumination for continuous image acquisition and defect detection. Upon detecting a defect, the edge device immediately sends a stop command to the machine controller to prevent further defect propagation, uploads the defect image and record to the cloud, and pushes an alert notification to the operator. After the operator inspects the reported defect, resolves the production fault, and restarts the machine, the rotation signal reactivates detection. This sequence forms a complete production–detection–control loop. The system is organized into three functional subsystems: power supply, image acquisition and transmission, and processor. The following subsections describe their designs and hardware implementation.
+
+\subsection{Power Supply Subsystem}
+To accommodate different industrial supply voltages across countries and regions, we design a power adapter with a 100--500 V AC input range and a 24 V DC output rated at 3 A. The adapter first supplies this output to the device. The device then supplies the LED illumination. By adjusting the current delivered to the LEDs, the device controls the illumination brightness to suit the image-acquisition conditions. This arrangement integrates LED power delivery and brightness control into the device.
+
+\subsection{Image Acquisition and Transmission Subsystem}
+The rapid rotation of circular knitting machines requires imaging that preserves defect geometry and fine spatial detail. We therefore select a SmartSens SC130GS global-shutter sensor (SmartSens Technology Co., Ltd., Shanghai, China) at $1280\times1024$ resolution, which exposes all pixels simultaneously to avoid motion-induced distortion from sequential row exposure. At a camera-to-fabric distance of approximately 10 cm, the field of view is approximately $16\times12$ cm, with the 16 cm horizontal width $w$ aligned with the direction of fabric motion. Previous fabric inspection systems use industrial area-scan cameras, line-scan cameras, or dual-camera configurations \cite{kuo2022woveninspection,celik2022circular,machado2025edgefabric,zhao2020edgecloud}, with reference costs generally exceeding USD~500. The proposed camera assembly costs less than USD~200.
+
+Factory machinery creates an electromagnetically noisy environment, and installation requires the camera and edge device to be separated by a cable run. We therefore use serializer/deserializer (SerDes) transmission over shielded coaxial cable to accommodate remote camera placement and the interference environment. Specifically, the THCV241A serializer and THCV242A deserializer (THine Electronics, Inc., Tokyo, Japan) bridge the camera-side and processor-side MIPI CSI-2 interfaces. As illustrated in Fig.~\ref{fig:serdes}, the serializer converts the camera output into a serial stream, which is transmitted over the coaxial cable and recovered by the deserializer for the RK3566. Power over Coax (PoC) supplies the camera side through the same cable, combining image transmission and power delivery in a single connection. The link supports a maximum serial line rate of 4.0 Gb/s per lane, corresponding to a rated effective rate of 3.2 Gb/s \cite{thineTHCV241A,thineTHCV242A}.
+
+\begin{figure}[pos=!htbp]
+\centering
+\includegraphics[width=\columnwidth]{Figure_3.png}
+\caption{SerDes image-transmission link with coaxial power delivery.}
+\label{fig:serdes}
+\end{figure}
+
+The camera is configured to transmit $1280\times1024$ RAW10 images at 30 frames/s. With $b=10$ bits per pixel, the active-image payload rate is: 
+\begin{equation}
+\begin{aligned}
+R_{\mathrm{img}} &= W \cdot H \cdot b \cdot f_{\mathrm{cam}} \\
+&=1280\times1024\times10\times30 \\
+&=393.216\ \mathrm{Mb/s},
+\end{aligned}
+\label{eq:serdes-bandwidth}
+\end{equation}
+\noindent where $W$ and $H$ denote the image width and height, and $f_{\mathrm{cam}}$ is the camera acquisition rate. This corresponds to 12.3\% of the rated single-lane effective capacity, providing a stable
+image input for the detection system.
+
+\subsection{Processor Subsystem}
+\label{sec:coverage}
+Before selecting the processor, we first determine the processor-throughput target based on the machine operating conditions and the camera's field of view. We consider a nominal machine diameter of $D=1.016$ m (40 in) and a rotation period of $T=2$ s.
+
+In one revolution, a circumferential fabric length of $\pi D$ passes through the camera's field of view. Each processed image covers a horizontal width of $w=0.16$ m, so covering one revolution requires approximately $\pi D/w$ images. Dividing this image count by the rotation period $T$ gives the minimum processing rate:
+\begin{equation}
+f_{\min}=\frac{\pi D}{wT}
+=\frac{\pi\times1.016}{0.16\times2}
+\approx9.97\ \mathrm{frames/s},
+\label{eq:coverage-rate}
+\end{equation}
+\noindent We therefore set 10 frames/s as the processor-throughput target for hardware selection. Rockchip's official RKNN Model Zoo reports a model-inference throughput of 35.1 FPS for INT8 YOLOv8n with $640\times640$ inputs in its RK3566 benchmark\cite{rockchipmodelzoo}. We therefore select YOLOv8n as the baseline detector and the Rockchip RK3566 (Rockchip Electronics Co., Ltd., Fuzhou, China) as the processor. Previous fabric inspection systems use desktop computers \cite{celik2022circular}, with reference costs generally exceeding USD~300. The proposed RK3566-based processing board costs less than USD~200. The RK3566 integrates a quad-core Cortex-A55 CPU and an NPU rated at 1 TOPS for INT8 operations \cite{rockchiprk3566}.
+
+\subsection{Hardware Implementation}
+\label{sec:hardware-implementation}
+\begin{figure*}[width=\textwidth,pos=!tbp]
+\centering
+\includegraphics[width=0.95\textwidth]{Figure_4.png}
+\caption{System hardware: (a) camera with LED illumination, (b) camera interface board, and (c) RK3566 edge board.}
+\label{fig:hardware}
+\end{figure*}
+
+Based on the design requirements of the subsystems described above, we develop the corresponding hardware shown in Fig.~\ref{fig:hardware}. The camera assembly (a) combines the image sensor and LED illumination. We design a camera-side interface board (b) that integrates the serializer and coaxial connector, and a mainboard (c) built around the RK3566. The mainboard integrates memory, flash storage, the camera deserializer and coaxial connector, a 4G module with SIM-card and antenna interface, input/output interface, and power-management circuitry. This board-level integration brings image reception, local inference, network communication, machine stop control, and illumination control into a dedicated edge device. Fig.~\ref{fig:system} shows the system installed on a circular knitting machine in a real production line.
+
+\begin{figure*}[width=\textwidth,pos=!tbp]
+\centering
+\includegraphics[width=0.94\textwidth]{Figure_5.png}
+\caption{System installation on a circular knitting machine.}
+\label{fig:system}
+\end{figure*}
+
+\section{Detection Algorithm}
+\label{sec:method}
+\subsection{Defect Morphology Analysis}
+\label{sec:defect-morphology}
+Fig.~\ref{fig:dataset-examples} shows representative defects from the Circular Knitting Fabric Defect (CKFD) dataset, which we collected on a circular knitting production line. Fig.~\ref{fig:annotation-shapes} summarizes the morphology and scale distribution of the 468 annotated bounding boxes. Horizontal and vertical defects extend along their respective directions with considerable variation in visible length, whereas holes range from small localized openings to large damaged regions. In Fig.~\ref{fig:annotation-shapes}, each box is translated to the common center $(0.5,0.5)$ while retaining its width and height normalized by the image dimensions. Horizontal and vertical defects form distinct elongated distributions, whereas holes exhibit a wide range of sizes. These observations indicate that the detector must associate spatially separated responses along elongated defects and preserve spatial structure across defects of different shapes and scales, under the computational constraints of edge deployment.
+
+\begin{figure*}[width=\textwidth,pos=!tb]
+\centering
+\includegraphics[width=0.90\textwidth]{Figure_6.png}
+\caption{Representative annotated defects in CKFD.}
+\label{fig:dataset-examples}
+\end{figure*}
+
+\begin{figure*}[width=\textwidth,pos=!tb]
+\centering
+\includegraphics[width=0.93\textwidth]{Figure_7.png}
+\caption{Centered bounding-box distributions by defect category and for all defects in CKFD.}
+\label{fig:annotation-shapes}
+\end{figure*}
+
+\subsection{MCGI-YOLO Architecture}
+Based on the fabric defect morphology analysis in Section~\ref{sec:defect-morphology} and the processor-throughput requirements established in Section~\ref{sec:coverage}, we develop \model on the YOLOv8n architecture \cite{ultralytics2023}, as shown in Fig.~\ref{fig:network}. To associate spatially separated responses along horizontal and vertical elongated defects, morphology-aware context encoding (MCE) is embedded in the P3 and P4 backbone C2f blocks. To accommodate differences in defect shape and scale during feature reconstruction, gated interpolation upsampling (GIU) replaces the two top-down upsampling operations from P5 to P4 and from P4 to P3, adapting higher-level context to local feature content before fusion with lateral features. The remaining backbone, bottom-up path, and detection head are retained \cite{lin2017fpn,liu2018panet}.
+
+\begin{figure*}[width=\textwidth,pos=!tb]
+\centering
+\includegraphics[width=0.91\textwidth]{Figure_8.png}
+\caption{Architecture of \model.}
+\label{fig:network}
+\end{figure*}
+
+\subsection{Morphology-Aware Context Encoding}
+MCE focuses on horizontal and vertical elongated defects produced by circular knitting machines. Elongated defects are characterized by a high aspect ratio. Their continuity spans across large spatial regions, making it difficult for local receptive fields to establish long-range dependencies. Capturing their extended continuity calls for context beyond individual local receptive fields, while deployment on the RK3566 requires compact feature processing. We therefore develop MCE to incorporate the morphology prior of elongated defects through spatially extended context within a compact computational budget. MCE is inserted after the last bottleneck in the selected C2f blocks, before branch concatenation and fusion [Fig.~\ref{fig:modules}(a)]. The original split branches and intermediate bottleneck outputs remain separate inputs to concatenation; only the final bottleneck output is replaced by its MCE-refined counterpart.
+
+\begin{figure*}[width=\textwidth,pos=!tb]
+\centering
+\includegraphics[width=\textwidth]{Figure_9.png}
+\caption{Module structures: (a) MCE-integrated C2f, (b) GIU, (c) bottleneck, and (d) MCE.}
+\label{fig:modules}
+\end{figure*}
+
+\emph{1) Channel Allocation:}
+ As illustrated in Fig.~\ref{fig:modules}(d), its input is $F\in\mathbb{R}^{B\times C\times H\times W}$. The channels are divided into two groups: one quarter of the channels, denoted by $U$, are used for morphology-aware context aggregation and residual modulation; the remaining three quarters, denoted by $V$, pass through unchanged. This design intentionally applies morphology-aware context aggregation to only a small channel subset, keeping the computational overhead compact. The two groups are concatenated after modulation, allowing the subsequent fusion to combine morphology-aware context with preserved local features. With $q=C/4$, the two groups have sizes $U\in\mathbb{R}^{B\times q\times H\times W}$ and $V\in\mathbb{R}^{B\times(C-q)\times H\times W}$. The split is performed along the channel dimension, preserving the batch and spatial dimensions.
+
+\emph{2) Morphology-Aware Context Aggregation:}
+The one-quarter-channel group $U$ feeds the two pooling paths. Here, $b$, $a$, $h$, and $w$ index the batch sample, channel, row, and column, respectively. Inspired by the pooling design of coordinate attention \cite{hou2021coordinate}, we average independently for each sample and channel:
+\begin{align}
+R_h(b,a,h,1) &= \frac{1}{W}\sum_{w=1}^{W}U(b,a,h,w), \label{eq:pac-row}\\*
+R_w(b,a,1,w) &= \frac{1}{H}\sum_{h=1}^{H}U(b,a,h,w), \label{eq:pac-column}
+\end{align}
+\noindent where averaging over $W$ retains row positions, while averaging over $H$ retains column positions. The descriptors are refined by two depthwise convolutions with unit stride and padding that preserves their spatial dimensions:
+\begin{equation}
+\begin{aligned}
+D_h&=\operatorname{DW}_{3\times1}(R_h),\\
+D_w&=\operatorname{DW}_{1\times3}(R_w),
+\end{aligned}
+\label{eq:pac-depthwise}
+\end{equation}
+\noindent where $D_h$ and $D_w$ have sizes $B\times q\times H\times1$ and $B\times q\times1\times W$, respectively. Before addition, $D_h$ is broadcast along $W$ by repeating its column, while $D_w$ is broadcast along $H$ by repeating its row. The expanded features $\widetilde D_h$ and $\widetilde D_w$ both have size $B\times q\times H\times W$ and are added element-wise:
+\begin{equation}
+T=\widetilde D_h+\widetilde D_w.
+\label{eq:pac-context}
+\end{equation}
+
+Pooling provides long-range context, while the depthwise convolutions capture neighboring positions in the compressed descriptors.
+
+\emph{3) Residual Context Modulation:}
+The combined context $T$ is mapped by Hardsigmoid and centered to construct a scaled residual correction:
+\begin{align}
+G &= \operatorname{HS}(T), \label{eq:pac-map}\\
+U' &= U+\gamma\odot U\odot(2G-1), \label{eq:pac-modulation}
+\end{align}
+\noindent where $\operatorname{HS}$ is Hardsigmoid, $\odot$ denotes element-wise multiplication with broadcasting, and $\gamma\in\mathbb{R}^{1\times q\times1\times1}$ is a learnable channel-wise parameter. The context response $G\in[0,1]^{B\times q\times H\times W}$ is centered by $2G-1$ to provide signed modulation, with $\gamma$ controlling its channel-wise strength. The original $U$ is retained through the residual connection, and the corrected one-quarter-channel group $U'$ is concatenated with the unchanged three-quarter-channel group $V$. The corrected group has size $U'\in\mathbb{R}^{B\times q\times H\times W}$, and channel concatenation produces a $B\times C\times H\times W$ output before the original C2f fusion. Zero-initializing $\gamma$ makes the module an identity mapping at initialization.
+
+\subsection{Gated Interpolation Upsampling}
+Circular-knitting defects vary substantially in morphology and scale, from narrow horizontal and vertical patterns to small and large holes. Their feature representations therefore place different demands on spatial continuity, response concentration, and boundary extent. In the top-down feature pyramid, higher-level context must be reconstructed at a finer resolution before fusion with lateral features. Nearest-neighbor interpolation replicates responses within local regions, whereas bilinear interpolation combines neighboring responses to produce smoother spatial transitions. A fixed interpolation rule applies the same reconstruction behavior to all locations, limiting its adaptability to these diverse defect patterns. We develop GIU to adjust the balance between response replication and neighborhood smoothing according to the input features [Fig.~\ref{fig:modules}(b)]. To achieve this adaptation with a small computational overhead, GIU combines two parameter-free interpolation paths using a single spatial weight map predicted at low resolution and shared across channels. It reconstructs the higher-level context before fusion with shallow lateral features, which retain local texture and localization cues.
+
+\emph{1) Two Fixed Interpolation Paths:}
+For $X\in\mathbb{R}^{B\times C\times H\times W}$, nearest-neighbor and bilinear upsampling produce:
+\begin{align}
+N &= \operatorname{Nearest}_{2}(X), \label{eq:giu-paths}\\*
+L &= \operatorname{Bilinear}_{2}(X), \label{eq:giu-bilinear}
+\end{align}
+\noindent where $N,L\in\mathbb{R}^{B\times C\times2H\times2W}$. Both operations use fixed interpolation weights and introduce no learnable parameters.
+
+\emph{2) Shared Spatial Gate:}
+A $3\times3$ convolution followed by Hardsigmoid predicts a low-resolution spatial weight map, which is then upsampled by nearest-neighbor interpolation:
+\begin{align}
+g &= \operatorname{HS}(\operatorname{Conv}_{3\times3}(X)), \label{eq:giu-gate-lowres}\\
+G &= \operatorname{Nearest}_{2}(g), \label{eq:giu-gate}
+\end{align}
+\noindent where $\operatorname{Conv}_{3\times3}$ denotes a biased convolution with $C$ input channels, one output channel, and padding of 1, and $g\in[0,1]^{B\times1\times H\times W}$ is the low-resolution weight map. The map $G\in[0,1]^{B\times1\times2H\times2W}$ assigns a content-adaptive interpolation weight to each spatial location and is broadcast across feature channels. Predicting this map at $H\times W$ limits the spatial cost of the learned convolution, while channel sharing requires only one output weight per location.
+
+\emph{3) Gated Reconstruction:}
+The output $Y\in\mathbb{R}^{B\times C\times2H\times2W}$ is a convex combination:
+\begin{equation}
+Y=(1-G)\odot N+G\odot L,
+\label{eq:giu-mixture}
+\end{equation}
+\noindent where small values of $G$ favor response replication, while larger values favor neighborhood smoothing. This spatially varying mixture allows the reconstruction behavior to adapt to local feature content associated with different defect morphologies and scales. At initialization:
+\begin{equation}
+G_{\mathrm{init}}=0.05,\qquad Y_{\mathrm{init}}=0.95N+0.05L,
+\label{eq:giu-initialization}
+\end{equation}
+\noindent so the module starts from a predominantly nearest-neighbor reconstruction, consistent with the baseline top-down pathway.
+
+\section{Experiments and Results}
+\label{sec:results}
+\subsection{Experimental Setup}
+\label{sec:experimental-setup}
+\subsubsection{Datasets}
+We collected CKFD directly on an operating circular knitting production line. The dataset comprises 403 images with 468 annotated defect instances. We label horizontal defects as \emph{row}, vertical defects as \emph{col}, and holes as \emph{hole}. The training, validation, and test sets contain 282, 40, and 81 images, with 329, 48, and 91 annotated instances, respectively.
+
+BDFD9 v3~\cite{nath2026bdfd9} is a public dataset of 1,088 images of knitted and woven fabrics captured with smartphones under ambient lighting at four garment factories in Bangladesh. Its 1,388 annotated instances span nine classes: DropStitch, Hole, Horizontal LineMark, Knot, Oil Spot, Setup, Slub, Vertical LineMark, and Yarn Dust. The dataset provides both bounding boxes and segmentation polygons. We use the bounding-box annotations and the published split of 726 training, 220 validation, and 142 test images, with 162 instances in the test set. The broader set of defect classes and the different imaging conditions provide a complementary benchmark for evaluating the detector.
+
+Fig.~\ref{fig:bdfd-samples} shows representative examples of all nine BDFD9 v3 classes. Horizontal LineMark and Vertical LineMark resemble the \emph{row} and \emph{col} defects in CKFD, respectively (Fig.~\ref{fig:dataset-examples}). BDFD9 v3 labels small openings as Hole and large openings as Setup, as illustrated in the figure. In CKFD, openings of both sizes share the \emph{hole} label.
+
+\begin{figure*}[width=\textwidth,pos=!tb]
+\centering
+\includegraphics[width=\textwidth]{Figure_10.png}
+\caption{Representative examples of the nine BDFD9 v3 defect classes~\cite{nath2026bdfd9}.}
+\label{fig:bdfd-samples}
+\end{figure*}
+
+\begin{table}[pos=!htbp]
+\caption{Training and edge-deployment settings.}
+\label{tab:implementation}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}P{0.21\columnwidth}P{0.23\columnwidth}P{\dimexpr0.56\columnwidth-12pt\relax}@{}}
+\toprule
+Category & Parameter & Specification \\
+\midrule
+\multirow[t]{2}{0.21\columnwidth}{Training setup}
+& Hardware & Intel i7-13700KF; NVIDIA RTX 3090 (24 GB) \\
+& Software & Ubuntu 24.04, Python 3.10.20, PyTorch 2.4.1+cu124, and Ultralytics 8.4.140 \\
+\midrule
+\multirow[t]{3}{0.21\columnwidth}{Deployment setup}
+& Hardware & Rockchip RK3566 \\
+& System & Android 13 \\
+& Quantization & INT8 \\
+\midrule
+Model input
+& Input resolution & $640\times640$ \\
+\midrule
+\multirow[t]{4}{0.21\columnwidth}{Training dynamics}
+& Batch & 16  \\
+& Epochs & 300 \\
+& Patience & 80 \\
+& Optimizer & AdamW \\
+\bottomrule
+\end{tabular}
+\renewcommand{\arraystretch}{1.0}
+\end{table}
+
+\subsubsection{Implementation Details}
+\label{sec:implementation}
+Table~\ref{tab:implementation} summarizes the training and deployment settings. \model and its component variants use the same training settings as the YOLOv8n baseline. The ablation variants and the baseline are initialized from \texttt{yolov8n.pt}. Other comparison models use available pretrained checkpoints from their respective implementations.
+
+\Needspace{6\baselineskip}
+\subsubsection{Evaluation Metrics}
+\label{sec:evaluation}
+Intersection over union (IoU) measures the overlap between predicted and ground-truth bounding boxes as the ratio of their intersection area to their union area. Precision (P), recall (R), average precision (AP), and mean average precision (mAP) are defined as:
+\begin{align}
+P &= \frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FP}},
+\label{eq:precision}\\*
+R &= \frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}},
+\label{eq:recall}\\*
+\mathrm{AP} &= \int_0^1 P(R)\,\mathrm{d}R,
+\label{eq:ap}\\*
+\mathrm{mAP} &= \frac{1}{N_c}\sum_{c=1}^{N_c}\mathrm{AP}_c,
+\label{eq:metrics}
+\end{align}
+\noindent where TP, FP, and FN denote true-positive, false-positive, and false-negative counts, respectively; $\mathrm{AP}_c$ is the AP of class $c$, and $N_c$ is the number of evaluated classes. mAP@50 uses an IoU threshold of 0.5, while mAP@50:95 averages mAP over IoU thresholds from 0.50 to 0.95 in steps of 0.05.
+
+P, R, AP, and mAP values are reported as percentages. In Tables~\ref{tab:comparison}--\ref{tab:upsampling-comparison}, bold and underlining indicate the best and second-best values in each column, respectively. Model parameters and FLOPs are reported in millions (M) and billions (G), respectively, and measured at $640\times640$ input resolution using each model's respective framework. FPS denotes model-inference throughput. It is measured with batch size 1 and $640\times640$ inputs using FP32 models on an RTX 3090 for detector comparisons and INT8 RKNN models on the RK3566 for deployment comparisons.
+
+\subsection{Comparison With Other Detectors}
+\subsubsection{CKFD}
+To evaluate the effectiveness of \model, we compare it with representative detectors from the YOLO and DETR families and with the two-stage Faster R-CNN. On CKFD, we consider detection accuracy together with model complexity and inference throughput to assess the trade-offs relevant to on-machine inspection.
+
+\begin{table*}[width=\textwidth,pos=!tbp]
+\caption{Detector comparison on the CKFD test set.}
+\label{tab:comparison}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+Model & Params & FLOPs & P & R & mAP@50 & mAP@50:95 & FPS \\
+\midrule
+YOLOv9t~\cite{wang2025yolov9} & \textbf{1.97} & 7.6 & 90.6 & 84.1 & 90.3 & 53.5 & 291 \\
+YOLOv10n~\cite{wang2024yolov10} & \underline{2.27} & 6.6 & 79.6 & 83.5 & 88.0 & 58.5 & \underline{526} \\
+YOLO11n~\cite{ultralytics2023} & 2.58 & \underline{6.4} & 78.0 & 94.2 & 92.0 & 56.2 & 464 \\
+YOLO12n~\cite{tian2025yolov12} & 2.56 & 7.3 & 94.9 & 78.5 & 90.0 & 57.1 & 306 \\
+YOLO26n~\cite{ultralytics2023} & 2.38 & \textbf{5.3} & 90.9 & 90.9 & 94.1 & 61.3 & 422 \\
+RT-DETR-R18~\cite{rtdetrrepository} & 21.86 & 60.2 & 94.3 & 93.2 & 95.2 & \textbf{67.7} & 147 \\
+DETR-R50~\cite{carion2020detr} & 41.53 & 77.3 & \underline{96.4} & 91.6 & 96.4 & 53.6 & 101 \\
+Deformable DETR-R50~\cite{zhu2021deformable} & 40.07 & 158.6 & 91.5 & \underline{95.5} & \underline{96.8} & 64.3 & 49 \\
+Faster R-CNN-R50~\cite{ren2015faster} & 41.33 & 181.4 & 94.6 & \textbf{97.7} & 96.1 & 64.8 & 66 \\
+YOLOv8n (Baseline)~\cite{ultralytics2023} & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
+\midrule
+\model & 3.01 & 8.1 & \textbf{97.0} & 94.3 & \textbf{97.3} & \underline{65.5} & 485 \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{table}[width=\columnwidth,pos=!htbp]
+\caption{Per-class AP@50:95 on the CKFD test set.}
+\label{tab:production-class}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Model & Row & Col & Hole \\
+\midrule
+YOLOv9t & 64.9 & 46.2 & 49.3 \\
+YOLOv10n & 57.5 & 56.2 & 61.7 \\
+YOLO11n & 60.6 & 50.4 & 57.8 \\
+YOLO12n & 60.3 & 55.6 & 55.3 \\
+YOLO26n & 64.6 & 65.0 & 54.2 \\
+RT-DETR-R18 & \textbf{71.5} & \textbf{72.0} & 59.6 \\
+DETR-R50 & 56.9 & 60.2 & 43.7 \\
+Deformable DETR-R50 & 64.4 & \underline{69.3} & 59.2 \\
+Faster R-CNN-R50 & \underline{65.7} & 64.6 & \underline{64.0} \\
+YOLOv8n (Baseline) & 62.7 & 52.8 & 59.5 \\
+\midrule
+\model & 64.3 & 67.1 & \textbf{65.0} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure*}[width=\textwidth,pos=!t]
+\centering
+\includegraphics[width=0.88\textwidth]{Figure_11.png}
+\caption{Qualitative comparison of detector results on CKFD.}
+\label{fig:qualitative}
+\end{figure*}
+
+\begin{figure*}[width=\textwidth,pos=!t]
+\centering
+\includegraphics[width=0.84\textwidth]{Figure_12.png}
+\caption{Detection accuracy versus inference throughput on CKFD.}
+\label{fig:fps-accuracy}
+\end{figure*}
+
+On CKFD (Table~\ref{tab:comparison}), \model achieves the highest precision (97.0\%) and mAP@50 (97.3\%) and the second-highest mAP@50:95 (65.5\%). It outperforms YOLOv8n by 6.8 and 7.1 percentage points on the two mAP metrics, respectively, and raises recall from 82.5\% to 94.3\%. Both models report 3.01 million parameters and 8.1 GFLOPs, with inference throughput of 485 FPS for \model and 553 FPS for YOLOv8n. Among the other lightweight detectors, YOLO26n is closest on both mAP metrics, but \model exceeds it by 3.2 and 4.2 points, respectively, while running at 485 versus 422 FPS. RT-DETR-R18 achieves a higher mAP@50:95 (67.7\%) with 21.86 million parameters and 60.2 GFLOPs at 147 FPS. Together with the accuracy--throughput trends in Fig.~\ref{fig:fps-accuracy}, these results indicate that \model offers the best overall balance between detection accuracy and inference efficiency among the evaluated detectors for this application.
+
+The clearest improvement over YOLOv8n is for Col defects, with AP@50:95 rising from 52.8\% to 67.1\% (Table~\ref{tab:production-class}). In the fourth row of Fig.~\ref{fig:qualitative}, \model fits a narrower box to the annotated vertical defect, while the baseline box extends farther into the surrounding fabric. In the next two rows, \model covers each elongated defect with one continuous box, whereas YOLOv8n produces overlapping detections along it. These differences in box width and continuity are consistent with the larger AP@50:95 gain for Col. For Row defects, AP@50:95 rises from 62.7\% to 64.3\%.
+
+For Hole defects, \model achieves the highest AP@50:95 (65.0\%). In the seventh and ninth rows of Fig.~\ref{fig:qualitative}, \model encloses each opening with a single box whose boundaries are closer to the ground-truth annotation. YOLOv8n produces several overlapping boxes for each opening. In the eighth row, both models produce one box for the hole. The YOLOv8n box extends above the annotated opening, while the upper edge of the \model box is closer to the annotation and includes less intact fabric.
+
+\subsubsection{BDFD9 v3}
+\label{sec:bdfd9}
+To further assess the generalizability of the detector design, we extend the comparison to the public BDFD9 v3 dataset, which covers a broader range of fabrics, textures, and imaging conditions. We train and evaluate \model using the published BDFD9 v3 splits. Table~\ref{tab:bdfd-overall} shows that \model achieves 89.8\% mAP@50 and 45.5\% mAP@50:95, outperforming YOLOv8n by 2.3 and 2.2 percentage points, respectively. It achieves the highest mAP@50 and the second-highest precision (91.2\%) among all evaluated detectors. Among the lightweight detectors, it ranks second in mAP@50:95 after YOLO26n (45.8\%). RT-DETR-R18 leads this metric overall at 48.3\%.
+\begin{table}[pos=!htbp]
+\caption{Overall detection accuracy on BDFD9 v3.}
+\label{tab:bdfd-overall}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.06}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Model & P & R & mAP@50 & mAP@50:95 \\
+\midrule
+YOLOv9t & 86.5 & 80.7 & 85.4 & 44.6 \\
+YOLOv10n & 82.2 & 76.3 & 82.5 & 43.0 \\
+YOLO11n & 85.8 & 86.7 & 86.7 & 44.9 \\
+YOLO12n & 81.7 & 81.7 & 83.9 & 43.5 \\
+YOLO26n & 90.4 & 78.5 & 86.4 & 45.8 \\
+RT-DETR-R18~\cite{rtdetrrepository} & 88.2 & 86.3 & 87.9 & \textbf{48.3} \\
+DETR-R50 & \textbf{91.4} & \underline{90.6} & 89.1 & 45.3 \\
+Deformable DETR-R50 & 90.7 & \textbf{91.7} & \underline{89.5} & \underline{46.4} \\
+Faster R-CNN-R50 & 89.8 & 86.7 & 88.6 & 40.2 \\
+YOLOv8n (Baseline) & 85.1 & 85.0 & 87.5 & 43.4 \\
+\midrule
+\model & \underline{91.2} & 82.0 & \textbf{89.8} & 45.5 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Table~\ref{tab:bdfd-class} shows that \model outperforms YOLOv8n in AP@50:95 by 8.2 and 5.5 percentage points for Horizontal LineMark and Vertical LineMark, respectively. These categories resemble the Row and Col defects in CKFD. \model ranks first for Vertical LineMark (36.4\%). For Hole and Setup, which correspond to smaller and larger openings grouped under Hole in CKFD, the gains are 3.1 and 0.4 percentage points, respectively. \model also ranks second for Yarn Dust (38.2\%).
+
+\begin{table*}[width=\textwidth,pos=!tb]
+\caption{Per-class AP@50:95 on BDFD9 v3.}
+\label{tab:bdfd-class}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\toprule
+Model & DropStitch & Hole & \shortstack[r]{Horizontal\\LineMark} & Knot & Oil Spot & Setup & Slub & \shortstack[r]{Vertical\\LineMark} & Yarn Dust \\
+\midrule
+YOLOv9t & 54.8 & 27.4 & 47.5 & 23.6 & 71.8 & 59.1 & 48.2 & 30.8 & 37.8 \\
+YOLOv10n & 52.6 & 29.6 & 49.1 & 22.7 & 68.2 & 58.0 & 44.9 & 28.2 & 33.4 \\
+YOLO11n & \underline{55.4} & \textbf{33.5} & 49.6 & 19.5 & 71.5 & \underline{63.2} & \underline{52.1} & 28.5 & 30.9 \\
+YOLO12n & 52.0 & 31.8 & 48.0 & 16.8 & 69.3 & 60.8 & 51.5 & 28.9 & 32.4 \\
+YOLO26n & 51.6 & \underline{32.0} & 54.5 & \underline{24.6} & 77.4 & 63.0 & 46.8 & \underline{35.0} & 27.6 \\
+DETR-R50 & \textbf{56.0} & 22.7 & 54.0 & \textbf{25.7} & \underline{90.0} & 56.5 & \textbf{52.7} & 32.8 & 17.3 \\
+Deformable DETR-R50 & 54.2 & 29.8 & \underline{58.5} & 22.0 & 88.3 & \textbf{65.2} & 48.8 & 24.3 & 26.2 \\
+Faster R-CNN-R50 & 47.7 & 31.5 & 35.3 & 18.8 & 73.3 & 57.3 & 40.9 & 28.5 & 28.6 \\
+RT-DETR-R18 & 48.7 & \textbf{33.5} & \textbf{68.3} & 18.3 & \textbf{90.2} & 59.9 & 40.8 & 33.7 & \textbf{41.1} \\
+YOLOv8n (Baseline) & 45.5 & 28.4 & 45.9 & 23.0 & 71.0 & 62.1 & 49.2 & 30.8 & 34.3 \\
+\midrule
+\model & 46.9 & 31.5 & 54.2 & 23.2 & 70.0 & 62.4 & 47.2 & \textbf{36.4} & \underline{38.2} \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+In Fig.~\ref{fig:bdfd-qualitative}, \model locates the faint horizontal line in the first row that YOLOv8n misses. It also detects both parallel vertical marks in the fifth row, while the baseline detects only one. In the seventh row, \model detects all three DropStitch defects individually, including the middle defect missed by the baseline. These examples illustrate the need to preserve the extent of elongated marks and distinguish nearby compact defects against the fabric texture.
+
+\begin{figure*}[width=\textwidth,pos=!tb]
+\centering
+\includegraphics[width=0.90\textwidth,height=0.70\textheight,keepaspectratio]{Figure_13.jpg}
+\caption{Qualitative comparison on BDFD9 v3.}
+\label{fig:bdfd-qualitative}
+\end{figure*}
+
+\subsection{Component Ablation}
+\label{sec:component-ablation}
+\begin{table*}[width=\textwidth,pos=!tb]
+\caption{Component ablation on CKFD.}
+\label{tab:ablation}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.13}
+\begin{tabular*}{0.88\textwidth}{@{\extracolsep{\fill}}cccrrrrrr@{}}
+\toprule
+Baseline & MCE & GIU & Params & FLOPs & P & R & mAP@50 & mAP@50:95 \\
+\midrule
+$\checkmark$ & $\times$     & $\times$     & \textbf{3.01} & \textbf{8.1} & 91.0 & 82.5 & 90.5 & 58.4 \\
+$\checkmark$ & $\checkmark$ & $\times$     & \textbf{3.01} & \textbf{8.1} & 95.0 & 88.1 & 94.1 & \underline{63.8} \\
+$\checkmark$ & $\times$     & $\checkmark$ & \textbf{3.01} & \textbf{8.1} & \underline{96.9} & \underline{90.9} & \underline{95.4} & 63.3 \\
+$\checkmark$ & $\checkmark$ & $\checkmark$ & \textbf{3.01} & \textbf{8.1} & \textbf{97.0} & \textbf{94.3} & \textbf{97.3} & \textbf{65.5} \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+Table~\ref{tab:ablation} isolates the contributions of MCE and GIU on CKFD. With nearest-neighbor upsampling retained, MCE raises mAP@50:95 from 58.4\% to 63.8\%. Its largest class-level gain is for Col defects, from 52.8\% to 65.5\% AP@50:95, consistent with aggregating context along narrow vertical defects. With the original backbone retained, GIU reaches 95.4\% mAP@50 and raises Hole AP@50:95 from 59.5\% to 62.7\%, consistent with reconstructing features for openings of varying sizes. Together, MCE and GIU reach 97.3\% mAP@50 and 65.5\% mAP@50:95, outperforming the best single-module result on each metric by 1.9 and 1.7 percentage points, respectively. This joint gain supports combining direction-aware encoding in the backbone with content-adaptive reconstruction during top-down feature fusion.
+
+\subsubsection{Backbone Module Comparison}
+\label{sec:backbone-module-comparison}
+We compare MCE with coordinate attention (CA)~\cite{hou2021coordinate}, the convolutional block attention module (CBAM)~\cite{woo2018cbam}, and efficient channel attention (ECA)~\cite{wang2020ecanet}. Each module is placed after the final bottleneck and before branch concatenation in the backbone P3 and P4 C2f blocks. Both top-down upsampling layers retain nearest-neighbor interpolation. Table~\ref{tab:backbone-module-comparison} reports detection accuracy on CKFD and inference throughput on the RTX 3090.
+
+\begin{table*}[width=\textwidth,pos=!tb]
+\caption{Comparison of backbone feature enhancement modules on CKFD.}
+\label{tab:backbone-module-comparison}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{0.88\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+Module & Params & FLOPs & P & R & mAP@50 & mAP@50:95 & FPS \\
+\midrule
+None (YOLOv8n)~\cite{ultralytics2023} & \textbf{3.01} & \textbf{8.1} & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
+CA~\cite{hou2021coordinate} & \textbf{3.01} & \textbf{8.1} & \textbf{100.0} & \underline{90.3} & 93.7 & 62.2 & 525 \\
+CBAM~\cite{woo2018cbam} & \textbf{3.01} & \textbf{8.1} & \underline{95.4} & \textbf{93.2} & \textbf{94.5} & \underline{63.1} & 453 \\
+ECA~\cite{wang2020ecanet} & \textbf{3.01} & \textbf{8.1} & 85.0 & 89.7 & 91.3 & 59.0 & \underline{542} \\
+\midrule
+MCE & \textbf{3.01} & \textbf{8.1} & 95.0 & 88.1 & \underline{94.1} & \textbf{63.8} & 531 \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+With placement and upsampling fixed, MCE achieves the highest mAP@50:95 (63.8\%), compared with 62.2\% for CA and 63.1\% for CBAM. CA and MCE both pool along the two spatial axes, but MCE refines the pooled descriptors along each axis and applies a residual correction to a subset of channels. Its advantage over CA is larger in mAP@50:95 than in mAP@50, suggesting a benefit when box overlap is evaluated more strictly. Compared with CBAM, MCE also delivers higher inference throughput (531 versus 453 FPS). ECA is slightly faster at 542 FPS, with 59.0\% mAP@50:95.
+
+\subsubsection{Upsampling Operator Comparison}
+\label{sec:upsampling-comparison}
+We compare GIU with nearest-neighbor interpolation, bilinear interpolation, CARAFE~\cite{wang2019carafe}, and DySample~\cite{liu2023dysample}. The selected operator is used at both top-down upsampling sites ($P_5$ to $P_4$ and $P_4$ to $P_3$), with the original YOLOv8n backbone in all variants. Table~\ref{tab:upsampling-comparison} compares detection accuracy on CKFD and inference throughput on the RTX 3090.
+
+\begin{table*}[width=\textwidth,pos=!tb]
+\caption{Upsampling operator comparison on the CKFD test set.}
+\label{tab:upsampling-comparison}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{0.88\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+Upsampling & Params & FLOPs & P & R & mAP@50 & mAP@50:95 & FPS \\
+\midrule
+Nearest (YOLOv8n)~\cite{ultralytics2023} & \textbf{3.01} & \textbf{8.1} & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
+Bilinear & \textbf{3.01} & \textbf{8.1} & \textbf{96.9} & 87.5 & 92.1 & 59.1 & \underline{535} \\
+CARAFE~\cite{wang2019carafe} & 3.15 & \underline{8.4} & \underline{95.9} & \underline{90.3} & \textbf{96.2} & \textbf{64.3} & 377 \\
+DySample~\cite{liu2023dysample} & \underline{3.02} & \textbf{8.1} & 89.4 & \textbf{90.9} & 93.5 & 59.4 & 508 \\
+\midrule
+GIU & \textbf{3.01} & \textbf{8.1} & \textbf{96.9} & \textbf{90.9} & \underline{95.4} & \underline{63.3} & 506 \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+With the backbone fixed, replacing nearest-neighbor interpolation with bilinear interpolation raises mAP@50:95 from 58.4\% to 59.1\%. GIU reaches 63.3\%, indicating that adapting the mixture of the two interpolation modes to the local features is more effective here than using either rule alone. GIU also outperforms DySample by 3.9 percentage points on mAP@50:95 at similar throughput (506 versus 508 FPS). CARAFE achieves the highest mAP@50:95 (64.3\%), while GIU's shared low-resolution weight map provides a lighter form of content-adaptive reconstruction, with 506 versus 377 FPS on the RTX 3090.
+
+\subsection{Model Deployment and On-Device Performance}
+\label{sec:deployment}
+
+\begin{table}[pos=!htb]
+\caption{Accuracy and inference throughput of INT8 models deployed on the RK3566.}
+\label{tab:rknn-deployment}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Model & P & R & mAP@50 & mAP@50:95 & \shortstack{FPS} \\
+\midrule
+YOLOv8n & 88.3 & 81.3 & 90.2 & 57.3 & \textbf{33} \\
+\textbf{\model} & \textbf{97.6} & \textbf{93.0} & \textbf{96.7} & \textbf{64.0} & 23 \\
+\bottomrule
+\end{tabular*}
+\renewcommand{\arraystretch}{1.0}
+\end{table}
+To deploy \model on the RK3566 edge device, we export the trained model to ONNX with a fixed input size of $640\times640$ and convert it to INT8 RKNN using RKNN-Toolkit2~\cite{rockchiptoolkit2}. On the CKFD test set, the INT8 detector retains most of its full-precision accuracy: mAP@50 changes from 97.3\% to 96.7\% and mAP@50:95 from 65.5\% to 64.0\%. The deployed \model outperforms the INT8 YOLOv8n baseline by 6.5 and 6.7 percentage points on the two mAP metrics, respectively (Table~\ref{tab:rknn-deployment}). On the RK3566, \model and YOLOv8n achieve model-inference throughputs of 23 and 33 FPS, respectively. The measured throughput of \model is 2.3 times the 10 FPS design target derived in Section~\ref{sec:coverage} from the specified machine speed and camera field of view, providing headroom for model inference under these operating conditions.
+
+\section{Conclusion}
+\label{sec:conclusion}
+This paper presents a dedicated defect detection system that integrates quality inspection into circular-knitting production. The hardware combines global-shutter imaging, LED illumination, coaxial SerDes transmission, rotation-activated detection, and RK3566 edge processing for continuous on-machine inspection. Its processor-throughput requirement is derived from machine operating conditions and the camera field of view, establishing an engineering basis for hardware selection. Detection outputs are coupled with local machine stop control to interrupt defect propagation.
+
+The lightweight detector, \model, uses MCE to associate spatially separated responses along horizontal and vertical elongated defects and GIU to adapt feature reconstruction to different defect shapes and scales. The component ablation shows that each module improves detection accuracy and that combining them yields the highest results on both mAP metrics. On the CKFD test set, \model achieves 97.3\% mAP@50 and 65.5\% mAP@50:95, outperforming YOLOv8n by 6.8 and 7.1 percentage points at the same reported model complexity. After training on BDFD9 v3, \model reaches 89.8\% mAP@50 and 45.5\% mAP@50:95. The INT8 model retains 96.7\% mAP@50 and 64.0\% mAP@50:95 on CKFD, with a model-inference throughput of 23 FPS on the RK3566.
+
+Overall, the detection accuracy, compact model complexity, and on-device inference results indicate that the proposed system is suitable for scalable real-time defect detection on circular knitting machines in the textile industry. By integrating image acquisition, morphology-aware detection, and local machine stop control, the system offers a practical approach to intervening during knitting and limiting defect propagation at its source.
+
+\FloatBarrier
+
+\bibliographystyle{cas-model2-names-citeorder}
+\begingroup
+\interlinepenalty=10000
+\renewcommand{\bibfont}{\fontsize{8}{9.3}\selectfont}
+\bibliography{references}
+\endgroup
+
+\end{document}
