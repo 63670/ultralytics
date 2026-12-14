@@ -182,7 +182,7 @@ Fig.~\ref{fig:dataset-examples} shows representative defects from the Circular K
 \subsection{MCGI-YOLO Architecture}
 Based on the fabric defect morphology analysis in Section~\ref{sec:defect-morphology} and the processor-throughput requirements established in Section~\ref{sec:coverage}, we develop \model on the YOLOv8n architecture \cite{ultralytics2023}, as shown in Fig.~\ref{fig:network}. To associate spatially separated responses along horizontal and vertical elongated defects, morphology-aware context encoding (MCE) is embedded in the P3 and P4 backbone C2f blocks. To accommodate differences in defect shape and scale during feature reconstruction, gated interpolation upsampling (GIU) replaces the two top-down upsampling operations from P5 to P4 and from P4 to P3, adapting higher-level context to local feature content before fusion with lateral features. The remaining backbone, bottom-up path, and detection head are retained \cite{lin2017fpn,liu2018panet}.
 
-\begin{figure*}[width=\textwidth,pos=!tb]
+\begin{figure*}[width=\textwidth,pos=tb]
 \centering
 \includegraphics[width=0.91\textwidth]{Figure_8.png}
 \caption{Architecture of \model.}
@@ -278,7 +278,7 @@ Fig.~\ref{fig:bdfd-samples} shows representative examples of all nine BDFD9 v3 c
 \begin{figure*}[width=\textwidth,pos=!tb]
 \centering
 \includegraphics[width=\textwidth]{Figure_10.png}
-\caption{Representative examples of the nine BDFD9 v3 defect classes~\cite{nath2026bdfd9}.}
+\caption{Representative examples of the nine BDFD9 v3 defect classes.}
 \label{fig:bdfd-samples}
 \end{figure*}
 
@@ -342,7 +342,7 @@ P, R, AP, and mAP values are reported as percentages. In Tables~\ref{tab:compari
 To evaluate the effectiveness of \model, we compare it with representative detectors from the YOLO and DETR families and with the two-stage Faster R-CNN. On CKFD, we consider detection accuracy together with model complexity and inference throughput to assess the trade-offs relevant to on-machine inspection.
 
 \begin{table*}[width=\textwidth,pos=!tbp]
-\caption{Detector comparison on the CKFD test set.}
+\caption{Detector comparison on CKFD.}
 \label{tab:comparison}
 \centering
 \footnotesize
@@ -369,7 +369,7 @@ YOLOv8n (Baseline)~\cite{ultralytics2023} & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58
 \end{table*}
 
 \begin{table}[width=\columnwidth,pos=!htbp]
-\caption{Per-class AP@50:95 on the CKFD test set.}
+\caption{Per-class AP@50:95 on CKFD.}
 \label{tab:production-class}
 \centering
 \footnotesize
@@ -538,7 +538,7 @@ With placement and upsampling fixed, MCE achieves the highest mAP@50:95 (63.8\%)
 We compare GIU with nearest-neighbor interpolation, bilinear interpolation, CARAFE~\cite{wang2019carafe}, and DySample~\cite{liu2023dysample}. The selected operator is used at both top-down upsampling sites ($P_5$ to $P_4$ and $P_4$ to $P_3$), with the original YOLOv8n backbone in all variants. Table~\ref{tab:upsampling-comparison} compares detection accuracy on CKFD and inference throughput on the RTX 3090.
 
 \begin{table*}[width=\textwidth,pos=!tb]
-\caption{Upsampling operator comparison on the CKFD test set.}
+\caption{Upsampling operator comparison on CKFD.}
 \label{tab:upsampling-comparison}
 \centering
 \footnotesize

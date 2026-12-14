@@ -4,7 +4,7 @@
 
 | 文件 | 投稿系统用途 |
 | --- | --- |
-| Review files/Manuscript.pdf | 最新匿名手稿 |
+| Review files/Manuscript Revised.pdf | 最新匿名手稿 |
 | Review files/Anonymized LaTeX.zip | 匿名 LaTeX 源文件 |
 | Review files/Highlights.docx | Highlights |
 | Review files/Figure Captions.docx | 独立图注文件 |
