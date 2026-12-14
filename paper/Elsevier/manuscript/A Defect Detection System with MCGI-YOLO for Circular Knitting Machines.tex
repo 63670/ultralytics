@@ -371,9 +371,9 @@ R &= \frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}},
 P, R, AP, and mAP values are reported as percentages. In Tables~\ref{tab:comparison}--\ref{tab:upsampling-comparison}, bold and underlining indicate the best and second-best values in each column, respectively. Ties are determined at the displayed precision. Model parameters and FLOPs are reported in millions (M) and billions (G), respectively, and measured at $640\times640$ input resolution using each model's respective framework. FPS denotes model-inference throughput. It is measured with batch size 1 and $640\times640$ inputs using FP32 models on an RTX 3090 for detector comparisons and INT8 RKNN models on the RK3566 for deployment comparisons.
 
 \subsection{Comparison With Other Detectors}
+\subsubsection{CKFD}
 To evaluate the effectiveness of \model, we compare it with representative detectors from the YOLO and DETR families and with the two-stage Faster R-CNN. On CKFD, we consider detection accuracy together with model complexity and inference throughput to assess the trade-offs relevant to on-machine inspection.
 
-\subsubsection{CKFD}
 \begin{table*}[width=\textwidth,pos=!tbp]
 \caption{Detector comparison on the CKFD test set.}
 \label{tab:comparison}
