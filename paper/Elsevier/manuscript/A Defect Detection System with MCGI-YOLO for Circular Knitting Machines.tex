@@ -335,7 +335,7 @@ Category & Parameter & Specification \\
 & System & Android 13 \\
 & Quantization & INT8 \\
 \midrule
-Data protocol
+Model input
 & Input resolution & $640\times640$ \\
 \midrule
 \multirow[t]{4}{0.21\columnwidth}{Training dynamics}
@@ -350,7 +350,7 @@ Data protocol
 
 \subsubsection{Implementation Details}
 \label{sec:implementation}
-Table~\ref{tab:implementation} summarizes the training and deployment settings. \model and its component-ablation variants share the same \texttt{yolov8n.pt} initialization as the YOLOv8n baseline, and all component comparisons use a common training protocol. Other comparison models use available pretrained checkpoints from their respective implementations.
+Table~\ref{tab:implementation} summarizes the training and deployment settings. \model and its component variants use the same training settings as the YOLOv8n baseline. The ablation variants and the baseline are initialized from \texttt{yolov8n.pt}. Other comparison models use available pretrained checkpoints from their respective implementations.
 
 \Needspace{9\baselineskip}
 \subsubsection{Evaluation Metrics}
@@ -368,7 +368,7 @@ R &= \frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}},
 \end{align}
 \noindent where TP, FP, and FN denote true-positive, false-positive, and false-negative counts, respectively; $\mathrm{AP}_c$ is the AP of class $c$, and $N_c$ is the number of evaluated classes. mAP@50 uses an IoU threshold of 0.5, while mAP@50:95 averages mAP over IoU thresholds from 0.50 to 0.95 in steps of 0.05.
 
-P, R, AP, and mAP values are reported as percentages. In Tables~\ref{tab:comparison}--\ref{tab:upsampling-comparison}, bold and underlining indicate the best and second-best comparable values in each column, respectively. Ties are determined at the displayed precision. Model parameters and FLOPs are reported in millions (M) and billions (G), respectively, and measured at $640\times640$ input resolution using each model's respective framework. FPS denotes model-inference throughput. It is measured with batch size 1 and $640\times640$ inputs using FP32 models on an RTX 3090 for detector comparisons and INT8 RKNN models on the RK3566 for deployment comparisons.
+P, R, AP, and mAP values are reported as percentages. In Tables~\ref{tab:comparison}--\ref{tab:upsampling-comparison}, bold and underlining indicate the best and second-best values in each column, respectively. Ties are determined at the displayed precision. Model parameters and FLOPs are reported in millions (M) and billions (G), respectively, and measured at $640\times640$ input resolution using each model's respective framework. FPS denotes model-inference throughput. It is measured with batch size 1 and $640\times640$ inputs using FP32 models on an RTX 3090 for detector comparisons and INT8 RKNN models on the RK3566 for deployment comparisons.
 
 \subsection{Comparison With Other Detectors}
 \subsubsection{CKFD}
@@ -436,7 +436,7 @@ YOLOv8n (Baseline) & 62.7 & 52.8 & 59.5 \\
 \begin{figure*}[width=\textwidth,pos=!t]
 \centering
 \includegraphics[width=0.84\textwidth]{fig11.png}
-\caption{Accuracy--throughput benchmark under the original evaluation protocol.}
+\caption{Detection accuracy versus inference throughput on CKFD.}
 \label{fig:fps-accuracy}
 \end{figure*}
 
@@ -446,7 +446,7 @@ The clearest improvement over YOLOv8n is for Col defects, with AP@50:95 rising f
 
 \subsubsection{BDFD9 v3}
 \label{sec:bdfd9}
-We train and evaluate \model separately on BDFD9 v3 to assess how the detector design generalizes to a broader range of fabrics, textures, and imaging conditions. In Table~\ref{tab:bdfd-overall}, \model achieves the highest mAP@50 (89.8\%) and reaches 45.5\% mAP@50:95, outperforming YOLOv8n by 2.3 and 2.2 percentage points, respectively. Precision rises from 85.1\% to 91.2\%, while recall is 82.0\% compared with 85.0\% for the baseline. RT-DETRv2-R18vd leads at stricter overlap thresholds with 48.3\% mAP@50:95. \model has 3.01 million parameters after inference-time fusion and requires 8.1 GFLOPs, with an inference throughput of 344 FPS on the RTX 3090.
+We train and evaluate \model on the BDFD9 v3 splits to assess how the detector design generalizes to a broader range of fabrics, textures, and imaging conditions. In Table~\ref{tab:bdfd-overall}, \model achieves the highest mAP@50 (89.8\%) and reaches 45.5\% mAP@50:95, outperforming YOLOv8n by 2.3 and 2.2 percentage points, respectively. Precision rises from 85.1\% to 91.2\%, while recall is 82.0\% compared with 85.0\% for the baseline. RT-DETRv2-R18vd leads at stricter overlap thresholds with 48.3\% mAP@50:95. \model has 3.01 million parameters after inference-time fusion and requires 8.1 GFLOPs, with an inference throughput of 344 FPS on the RTX 3090.
 
 \begin{table}[pos=!htbp]
 \caption{Overall detection accuracy on BDFD9 v3.}
@@ -534,11 +534,11 @@ $\checkmark$ & $\checkmark$ & $\checkmark$ & \textbf{97.0} & \textbf{94.3} & \te
 \end{tabular*}
 \end{table*}
 
-Table~\ref{tab:ablation} isolates the two modules under the same evaluation protocol. With nearest-neighbor upsampling retained, MCE raises mAP@50:95 from 58.4\% to 63.8\%. Its largest class-level gain is for Col defects, from 52.8\% to 65.5\% AP@50:95, consistent with aggregating context along narrow vertical defects. With the original backbone retained, GIU reaches 95.4\% mAP@50 and raises Hole AP@50:95 from 59.5\% to 62.7\%, consistent with reconstructing features for openings of varying sizes. Together, MCE and GIU reach 97.3\% mAP@50 and 65.5\% mAP@50:95, outperforming the best single-module result on each metric by 1.9 and 1.7 percentage points, respectively. This joint gain supports combining direction-aware encoding in the backbone with content-adaptive reconstruction during top-down feature fusion.
+Table~\ref{tab:ablation} isolates the contributions of MCE and GIU on CKFD. With nearest-neighbor upsampling retained, MCE raises mAP@50:95 from 58.4\% to 63.8\%. Its largest class-level gain is for Col defects, from 52.8\% to 65.5\% AP@50:95, consistent with aggregating context along narrow vertical defects. With the original backbone retained, GIU reaches 95.4\% mAP@50 and raises Hole AP@50:95 from 59.5\% to 62.7\%, consistent with reconstructing features for openings of varying sizes. Together, MCE and GIU reach 97.3\% mAP@50 and 65.5\% mAP@50:95, outperforming the best single-module result on each metric by 1.9 and 1.7 percentage points, respectively. This joint gain supports combining direction-aware encoding in the backbone with content-adaptive reconstruction during top-down feature fusion.
 
 \subsubsection{Backbone Module Comparison}
 \label{sec:backbone-module-comparison}
-We compare MCE with coordinate attention (CA)~\cite{hou2021coordinate}, the convolutional block attention module (CBAM)~\cite{woo2018cbam}, and efficient channel attention (ECA)~\cite{wang2020ecanet}. Each module is placed after the final bottleneck and before branch concatenation in the backbone P3 and P4 C2f blocks. Both top-down upsampling layers retain nearest-neighbor interpolation. Table~\ref{tab:backbone-module-comparison} reports results under the same evaluation and RTX 3090 timing protocols as the detector comparison.
+We compare MCE with coordinate attention (CA)~\cite{hou2021coordinate}, the convolutional block attention module (CBAM)~\cite{woo2018cbam}, and efficient channel attention (ECA)~\cite{wang2020ecanet}. Each module is placed after the final bottleneck and before branch concatenation in the backbone P3 and P4 C2f blocks. Both top-down upsampling layers retain nearest-neighbor interpolation. Table~\ref{tab:backbone-module-comparison} reports detection accuracy on CKFD and inference throughput on the RTX 3090.
 
 \begin{table*}[width=\textwidth,pos=!tb]
 \caption{Comparison of backbone feature enhancement modules on CKFD.}
@@ -565,7 +565,7 @@ With placement and upsampling fixed, MCE achieves the highest mAP@50:95 (63.8\%)
 
 \subsubsection{Upsampling Operator Comparison}
 \label{sec:upsampling-comparison}
-We compare GIU with nearest-neighbor interpolation, bilinear interpolation, CARAFE~\cite{wang2019carafe}, and DySample~\cite{liu2023dysample}. The selected operator is used at both top-down upsampling sites ($P_5$ to $P_4$ and $P_4$ to $P_3$), with the original YOLOv8n backbone in all variants. Table~\ref{tab:upsampling-comparison} reports results under the same evaluation and RTX 3090 timing protocols as the detector comparison.
+We compare GIU with nearest-neighbor interpolation, bilinear interpolation, CARAFE~\cite{wang2019carafe}, and DySample~\cite{liu2023dysample}. The selected operator is used at both top-down upsampling sites ($P_5$ to $P_4$ and $P_4$ to $P_3$), with the original YOLOv8n backbone in all variants. Table~\ref{tab:upsampling-comparison} compares detection accuracy on CKFD and inference throughput on the RTX 3090.
 
 \begin{table*}[width=\textwidth,pos=!tb]
 \caption{Upsampling operator comparison on the CKFD test set.}
@@ -616,7 +616,7 @@ YOLOv8n & 88.3 & 81.3 & 90.2 & 57.3 & \textbf{33} \\
 \label{sec:conclusion}
 This paper presents a dedicated defect detection system that integrates quality inspection into circular-knitting production. The hardware combines global-shutter imaging, LED illumination, coaxial SerDes transmission, rotation-activated detection, and RK3566 edge processing for continuous on-machine inspection. Its processor-throughput requirement is derived from machine operating conditions and the camera field of view, establishing an engineering basis for hardware selection. Detection outputs are coupled with local machine stop control to interrupt defect propagation.
 
-The lightweight detector, \model, uses MCE to associate spatially separated responses along horizontal and vertical elongated defects and GIU to adapt feature reconstruction to different defect shapes and scales. The component ablation shows that each module improves detection accuracy and that combining them yields the highest results on both mAP metrics. On the CKFD test set, \model achieves 97.3\% mAP@50 and 65.5\% mAP@50:95, outperforming YOLOv8n by 6.8 and 7.1 percentage points at the same reported model complexity. On BDFD9 v3, a separately trained \model reaches 89.8\% mAP@50 and 45.5\% mAP@50:95. The INT8 model retains 96.7\% mAP@50 and 64.0\% mAP@50:95 on CKFD, with a model-inference throughput of 23 FPS on the RK3566.
+The lightweight detector, \model, uses MCE to associate spatially separated responses along horizontal and vertical elongated defects and GIU to adapt feature reconstruction to different defect shapes and scales. The component ablation shows that each module improves detection accuracy and that combining them yields the highest results on both mAP metrics. On the CKFD test set, \model achieves 97.3\% mAP@50 and 65.5\% mAP@50:95, outperforming YOLOv8n by 6.8 and 7.1 percentage points at the same reported model complexity. After training on BDFD9 v3, \model reaches 89.8\% mAP@50 and 45.5\% mAP@50:95. The INT8 model retains 96.7\% mAP@50 and 64.0\% mAP@50:95 on CKFD, with a model-inference throughput of 23 FPS on the RK3566.
 
 Overall, the detection accuracy, compact model complexity, and on-device inference results indicate that the proposed system is suitable for scalable real-time defect detection on circular knitting machines in the textile industry. By integrating image acquisition, morphology-aware detection, and local machine stop control, the system offers a practical approach to intervening during knitting and limiting defect propagation at its source.
 
