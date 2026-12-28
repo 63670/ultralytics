@@ -140,18 +140,18 @@ F_{\mathrm{out}}=F+\operatorname{Conv}_{1\times1}
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.94\textwidth]{dcc.png}
-\caption{Directional contrast convolution. The input $F$ is the C2f output and $Y=F_{\mathrm{out}}$. The lower grid shows the horizontal filter on the pooled feature map at initialization. The vertical filter uses the transposed pattern.}
+\includegraphics[width=0.94\textwidth]{dcc.pdf}
+\caption{Directional contrast convolution. Each branch uses four channels. The average pooling stride equals the kernel size, with $s=4$ at P3 and $s=2$ at P4. DWConv denotes depthwise convolution. The two branches return to the input resolution before channel concatenation and residual addition.}
 \label{fig:dcc}
 \end{figure*}
 
 \subsection{Quadrant Difference Upsampling}
-Consider a vertical trace with intact fabric to its left. Nearest-neighbor upsampling copies the same response into the left and right halves of a $2\times2$ block, even when the adjacent coarse features differ sharply. QDU uses the direction of each output position to select which neighbors contribute to its response (Fig.~\ref{fig:qdu}).
+Nearest-neighbor upsampling copies a coarse response to all four positions in a $2\times2$ block. QDU selects neighboring responses according to the quadrant of each output position. Fig.~\ref{fig:qdu} shows how the channel weights determine the convolution kernel and how the input feature map is upsampled.
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.94\textwidth]{qdu.png}
-\caption{Quadrant difference upsampling. The example uses a single channel. Green, blue, and orange identify the center, axial neighbors, and diagonal neighbor for the highlighted lower-right output. Each channel has its own kernel, shared across spatial positions.}
+\includegraphics[width=0.94\textwidth]{qdu.pdf}
+\caption{Quadrant difference upsampling. Each channel uses two learned weights to construct its own kernel. The depthwise transposed convolution applies these kernels to the padded feature map. Cropping removes the extra border introduced by replication.}
 \label{fig:qdu}
 \end{figure*}
 
@@ -163,7 +163,7 @@ Y_{2i+u,2j+v}={}&x+a(X_{i+p,j}-x)\\
 \end{aligned}
 \label{eq:qdu}
 \end{equation}
-Here $a$ weights both axial differences and $b$ weights the diagonal difference. For example, the lower-right position uses the neighbors below, to the right, and diagonally below and to the right. With $x=10$, these neighbors equal to 12, 14, and 18, and $(a,b)=(0.10,0.05)$, the output is $10+0.10(2+4)+0.05(8)=11$. The upper-left position instead uses 8, 9, and 6, giving 9.50.
+Here $a$ weights both axial differences and $b$ weights the diagonal difference.
 
 Collecting the coefficients of $x$ in~\eqref{eq:qdu} gives $c=1-2a-b$. A depthwise transposed convolution implements all four offsets with the kernel
 \begin{equation}

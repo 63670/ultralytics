@@ -1,0 +1,41 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usetikzlibrary{arrows.meta}
+\usepackage{amsmath}
+\definecolor{ink}{HTML}{213745}
+\definecolor{blue}{HTML}{D4EAF8}
+\definecolor{amber}{HTML}{FDE3B6}
+\definecolor{mint}{HTML}{D1EBC7}
+\definecolor{lilac}{HTML}{E5DDF5}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\small,text=ink,
+ op/.style={rounded corners=2pt,draw=ink,fill=#1,minimum height=1.04cm,align=center,inner sep=3pt,line width=.55pt},
+ link/.style={draw=ink,line width=.72pt,-{Stealth[length=2.1mm,width=1.55mm]}},
+ wire/.style={draw=ink,line width=.72pt}]
+\node[op=amber,minimum width=2.5cm] (weights) at (1.25,2.45) {Learned weights\\$a,\ b$ per channel};
+\node[op=blue,minimum width=2.43cm] (c) at (4.56,1.66) {Center weight\\$c=1-2a-b$};
+\node[op=lilac,minimum width=2.67cm] (outer) at (7.92,3.2) {Stack outer row\\$[b,a,a,b]$};
+\node[op=lilac,minimum width=2.67cm] (inner) at (7.92,1.66) {Stack inner row\\$[a,c,c,a]$};
+\node[op=amber,minimum width=2.36cm] (k) at (10.97,2.45) {Stack rows\\Outer, inner,\\inner, outer};
+\draw[wire] (weights.east) -- (2.91,2.45);
+\fill[ink] (2.91,2.45) circle (1.3pt);
+\draw[link] (2.91,2.45) |- (outer.west);
+\draw[link] (2.91,2.45) |- (c.west);
+\draw[link] (c) -- node[above]{$c$} (inner);
+\draw[link] (4.53,3.2) -- (4.53,2.45) -| (inner.north);
+\fill[ink] (4.53,3.2) circle (1.3pt);
+\node[above] at (4.53,3.2) {$a,b$};
+\node[above] at (6.35,2.45) {$a$};
+\draw[link] (outer.east) -- (9.52,3.2) |- ([yshift=.28cm]k.west);
+\draw[link] (inner.east) -- (9.52,1.66) |- ([yshift=-.28cm]k.west);
+\node[op=blue,minimum width=2.5cm] (x) at (1.25,0) {Input $X$\\$C\times H\times W$};
+\node[op=blue,minimum width=2.95cm] (pad) at (4.72,0) {Replicate padding\\1 pixel per side};
+\node[op=mint,minimum width=3.6cm] (conv) at (10.97,0) {Depthwise transposed conv\\$4\times4$, stride 2, padding 1\\Groups $= C$};
+\node[op=amber,minimum width=2.0cm] (crop) at (14.29,0) {Crop 2 pixels\\per side};
+\node[op=blue,minimum width=2.55cm] (out) at (17.16,0) {Output $Y$\\$C\times 2H\times 2W$};
+\draw[link] (x) -- (pad);
+\draw[link] (pad) -- node[above] {$(H+2)\times(W+2)$} (conv);
+\draw[link] (k.south) -- node[right] {$K:\ C\times1\times4\times4$} (conv.north);
+\draw[link] (conv) -- (crop);
+\draw[link] (crop) -- (out);
+\end{tikzpicture}
+\end{document}

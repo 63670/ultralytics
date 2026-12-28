@@ -1,0 +1,42 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usetikzlibrary{arrows.meta}
+\usepackage{amsmath}
+\definecolor{ink}{HTML}{213745}
+\definecolor{blue}{HTML}{D4EAF8}
+\definecolor{amber}{HTML}{FDE3B6}
+\definecolor{mint}{HTML}{D1EBC7}
+\definecolor{lilac}{HTML}{E5DDF5}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\small,text=ink,
+ op/.style={rounded corners=2pt,draw=ink,fill=#1,minimum height=1.04cm,align=center,inner sep=3pt,line width=.55pt},
+ link/.style={draw=ink,line width=.72pt,-{Stealth[length=2.1mm,width=1.55mm]}},
+ wire/.style={draw=ink,line width=.72pt}]
+\node (x) at (0,0) {$F$};
+\node[op=mint,minimum width=1.63cm] (reduce) at (1.57,0) {$1\times1$ Conv\\$C\to 8$};
+\node[op=amber] (split) at (3.64,0) {Split\\$4+4$};
+\draw[link] (x) -- (reduce);
+\draw[link] (reduce) -- (split);
+\foreach \tag/\y/\pool/\filter/\dil/\pad/\dir in
+{h/1.13/1\times s/3\times7/{1,2}/{1,6}/Horizontal,
+ v/-1.13/s\times1/7\times3/{2,1}/{6,1}/Vertical}{
+ \node[font=\sffamily\bfseries\small] at (8.42,\y+.91) {\dir};
+ \node[op=blue,minimum width=1.88cm] (pool\tag) at (5.92,\y) {AvgPool\\$\pool$};
+ \node[op=mint,minimum width=2.62cm] (conv\tag) at (8.42,\y) {$\filter$ DWConv\\Dilation $(\dil)$\\Padding $(\pad)$};
+ \node[op=lilac,minimum width=1.95cm] (up\tag) at (10.95,\y) {Nearest resize\\$H\times W$};
+ \draw[link] (split.east) -- (4.63,0) |- (pool\tag.west);
+ \draw[link] (pool\tag) -- (conv\tag);
+ \draw[link] (conv\tag) -- (up\tag);
+}
+\node[op=amber,minimum width=1.62cm] (cat) at (12.99,0) {Concat\\$4+4$};
+\node[op=mint,minimum width=1.65cm] (proj) at (15.05,0) {$1\times1$ Conv\\$8\to C$};
+\node[circle,draw=ink,line width=.7pt,minimum size=.58cm,inner sep=0pt] (sum) at (16.65,0) {\large $+$};
+\node (out) at (17.86,0) {$F_{\rm out}$};
+\draw[link] (uph.east) -| (cat.north);
+\draw[link] (upv.east) -| (cat.south);
+\draw[link] (cat) -- (proj);
+\draw[link] (proj) -- (sum);
+\draw[link] (sum) -- (out);
+\fill[ink] (.355,0) circle (1.3pt);
+\draw[link] (.355,0) -- (.355,2.57) -- node[above]{Identity} (16.65,2.57) -- (sum.north);
+\end{tikzpicture}
+\end{document}
