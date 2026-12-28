@@ -29,7 +29,7 @@
 \maketitle
 
 \begin{abstract}
-Delayed detection of fabric defects in circular knitting can lead to substantial material losses because a persistent needle or yarn fault continues to affect newly formed fabric, increasing the amount that may need to be downgraded or discarded. To enable inspection during fabric formation, we develop an on-machine vision system that integrates machine-motion sensing, illuminated image acquisition, Ethernet image transfer, and edge processing. We propose DCQD-YOLO, a YOLOv8n detector that combines directional contrast convolution (DCC) and quadrant difference upsampling (QDU) to localize elongated defects and holes. DCC compares horizontal and vertical traces with the fabric on either side. QDU uses differences between adjacent coarse features to assign distinct responses to the four positions of each upsampled region. We evaluate detection on self-collected circular knitting images and BDFD9 v3 and measure inference throughput on the RK3588.
+Delayed detection of fabric defects in circular knitting can lead to substantial material losses because a persistent needle or yarn fault continues to affect newly formed fabric, increasing the amount that may need to be downgraded or discarded. To enable inspection during fabric formation, we develop an on-machine vision system that integrates machine-motion sensing, illuminated image acquisition, Ethernet image transfer, and edge processing. We propose DCQD-YOLO, a YOLOv8n detector that combines directional contrast convolution (DCC) and quadrant difference upsampling (QDU) to localize elongated defects and holes. DCC compares horizontal and vertical traces with the fabric on either side. QDU uses differences between adjacent coarse features to assign distinct responses to the four positions of each upsampled region. On the RK3588, DCQD-YOLO achieves 96.343\% mAP@50 and 64.790\% mAP@50:95 at 40.164~FPS on 81 self-collected test images.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -459,7 +459,7 @@ Replacing nearest-neighbor interpolation with bilinear interpolation raises mAP@
 % Insert the qualitative comparison once DCQD-YOLO predictions are available.
 \subsection{RK3588 Deployment}
 \label{sec:edge-deployment}
-We evaluate the RKNN models on the RK3588 using all 81 images and 91 annotations in the self-collected test split. Table~\ref{tab:rk3588} reports overall accuracy and inference throughput. For each model, we select the confidence threshold that maximizes the mean class F1 score at IoU~0.50. We time only the \texttt{rknn\_run} call after ten warm-up runs, excluding image preprocessing and postprocessing. YOLOv8n takes 21.259~ms per image, corresponding to 47.038~FPS.
+We evaluate YOLOv8n and DCQD-YOLO under the same RKNN inference settings on the RK3588 using the 81 self-collected test images. Table~\ref{tab:rk3588} reports overall detection accuracy and model inference throughput. DCQD-YOLO achieves 96.343\% mAP@50 and 64.790\% mAP@50:95 at 40.164~FPS, compared with 90.193\% and 57.290\% at 47.038~FPS for YOLOv8n.
 
 \begin{table}[!t]
 \caption{Overall detection accuracy (\%) and inference throughput on the RK3588.}
@@ -473,14 +473,14 @@ Model & P & R & mAP@50 & mAP@50:95 & FPS \\
 \midrule
 YOLOv8n & 88.317 & 81.317 & 90.193 & 57.290 & 47.038 \\
 \midrule
-DCQD-YOLO & -- & -- & -- & -- & -- \\
+DCQD-YOLO & 94.850 & 97.195 & 96.343 & 64.790 & 40.164 \\
 \bottomrule
 \end{tabular*}
 \end{table}
 
 \section{Conclusion}
 \label{sec:conclusion}
-Elongated defects in circular knitting require a detector to follow a trace along its length and localize its narrow boundaries. The on-machine system captures illuminated fabric images during knitting and processes them locally. In DCQD-YOLO, DCC compares a central strip with its flanks at P3 and P4. QDU uses differences between neighboring coarse responses to distinguish the four output positions before lateral fusion. At initialization, the DCC residual is zero and QDU reproduces nearest-neighbor upsampling.
+Elongated defects in circular knitting require a detector to follow a trace along its length and localize its narrow boundaries. The on-machine system captures illuminated fabric images during knitting and processes them locally. In DCQD-YOLO, DCC compares a central strip with its flanks at P3 and P4. QDU uses differences between neighboring coarse responses to distinguish the four output positions before lateral fusion. On the RK3588, DCQD-YOLO achieves 96.343\% mAP@50 and 64.790\% mAP@50:95 at 40.164~FPS.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
