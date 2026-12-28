@@ -265,28 +265,28 @@ The self-collected and BDFD9\_v3 detector comparisons use COCO bounding-box AP o
 Parameter counts and FLOPs refer to $640\times640$ inputs. GPU throughput is measured on an RTX 3090 with FP32 and batch size 1. The board benchmark times the RKNN inference call and is reported separately.
 
 \begin{table*}[!t]
-\caption{COCO bounding-box results on the self-collected test set. Bold and underlined entries indicate the best and second-best values among the evaluated detectors.}
+\caption{Detection accuracy, computational cost, and inference throughput on the self-collected test set. Bold and underlined entries indicate the best and second-best values among the evaluated detectors.}
 \label{tab:comparison}
 \centering
 \small
 \setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.06}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
 \toprule
-Model & Params (M) & FLOPs (G) & P (\%) & R (\%) & mAP@50 (\%) & mAP@50:95 (\%) \\
+Model & Params (M) & FLOPs (G) & P (\%) & R (\%) & mAP@50 (\%) & mAP@50:95 (\%) & FPS \\
 \midrule
-YOLOv9t~\cite{wang2025yolov9} & \textbf{1.97} & 7.6 & 90.6 & 84.1 & 90.3 & 53.5 \\
-YOLOv10n~\cite{wang2024yolov10} & \underline{2.27} & 6.6 & 79.6 & 83.5 & 88.0 & 58.5 \\
-YOLO11n~\cite{ultralytics2023} & 2.58 & \underline{6.4} & 91.2 & 89.7 & 93.4 & 60.9 \\
-YOLO12n~\cite{tian2025yolov12} & 2.56 & 7.3 & \underline{94.9} & 78.5 & 90.0 & 57.1 \\
-YOLO26n~\cite{ultralytics2023} & 2.38 & \textbf{5.3} & 67.8 & 84.1 & 79.1 & 51.4 \\
-RT-DETRv2-R18vd~\cite{zhao2024rtdetr} & 21.86 & 60.2 & 94.3 & 93.2 & 95.2 & \textbf{67.7} \\
-DETR-R50~\cite{carion2020detr} & 41.53 & 77.3 & \textbf{96.4} & 91.6 & \textbf{96.4} & 53.6 \\
-Deformable DETR-R50~\cite{zhu2021deformable} & 40.07 & 158.6 & 91.5 & \underline{95.5} & \textbf{96.8} & 64.3 \\
-Faster R-CNN-R50~\cite{ren2015faster} & 41.33 & 181.4 & 94.6 & \textbf{97.7} & \underline{96.1} & \underline{64.8} \\
-YOLOv8n (baseline)~\cite{ultralytics2023} & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58.4 \\
+YOLOv9t~\cite{wang2025yolov9} & \textbf{1.97} & 7.6 & 90.6 & 84.1 & 90.3 & 53.5 & 291 \\
+YOLOv10n~\cite{wang2024yolov10} & \underline{2.27} & 6.6 & 79.6 & 83.5 & 88.0 & 58.5 & \underline{526} \\
+YOLO11n~\cite{ultralytics2023} & 2.58 & \underline{6.4} & 91.2 & 89.7 & 93.4 & 60.9 & 464 \\
+YOLO12n~\cite{tian2025yolov12} & 2.56 & 7.3 & \underline{94.9} & 78.5 & 90.0 & 57.1 & 306 \\
+YOLO26n~\cite{ultralytics2023} & 2.38 & \textbf{5.3} & 67.8 & 84.1 & 79.1 & 51.4 & 422 \\
+RT-DETRv2-R18vd~\cite{zhao2024rtdetr} & 21.86 & 60.2 & 94.3 & 93.2 & 95.2 & \textbf{67.7} & 147 \\
+DETR-R50~\cite{carion2020detr} & 41.53 & 77.3 & \underline{96.4} & 91.6 & \underline{96.4} & 53.6 & 101 \\
+Deformable DETR-R50~\cite{zhu2021deformable} & 40.07 & 158.6 & 91.5 & \underline{95.5} & \textbf{96.8} & 64.3 & 49 \\
+Faster R-CNN-R50~\cite{ren2015faster} & 41.33 & 181.4 & 94.6 & \textbf{97.7} & 96.1 & \underline{64.8} & 66 \\
+YOLOv8n (baseline)~\cite{ultralytics2023} & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58.4 & \textbf{553} \\
 \midrule
-DCQD-YOLO (ours) & -- & -- & -- & -- & -- & -- \\
+DCQD-YOLO (ours) & -- & -- & -- & -- & -- & -- & -- \\
 \bottomrule
 \end{tabular*}
 \par\smallskip
