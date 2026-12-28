@@ -110,9 +110,14 @@ Horizontal defects extend along a course, sometimes across much of the field of 
 
 The annotations quantify this distinction. Across all 468 boxes, the median long-to-short side ratio is 5.65 for horizontal defects, 8.82 for vertical defects, and 1.42 for holes. The corresponding median short sides are 30.5, 30.6, and 27.8 pixels on the $640\times640$ images. Thus the two line classes have similar median widths despite their different elongation. Box overlap is sensitive to errors across that width. For example, shifting an otherwise exact 30-pixel-wide box by three pixels across its short axis reduces intersection over union to $27/33$, or approximately 0.82, even when the long-axis extent is recovered exactly.
 
-DCQD-YOLO builds on YOLOv8n~\cite{ultralytics2023}. At P3 and P4, DCC adds a residual correction to the C2f output. Both the next backbone stage and the lateral connection receive the corrected feature. In the top-down path, QDU upsamples the P5 output of spatial pyramid pooling (SPPF) to P4. After concatenation with the P4 backbone feature and fusion by C2f, a second QDU upsamples the fused feature to P3. The bottom-up path and the three detection heads retain the YOLOv8n layout.
+As shown in Fig.~\ref{fig:dcc-qdu}, DCQD-YOLO builds on YOLOv8n~\cite{ultralytics2023}. At P3 and P4, DCC adds a residual correction to the C2f output. Both the next backbone stage and the lateral connection receive the corrected feature. In the top-down path, QDU upsamples the P5 output of spatial pyramid pooling (SPPF) to P4. After concatenation with the P4 backbone feature and fusion by C2f, a second QDU upsamples the fused feature to P3. The bottom-up path and the three detection heads retain the YOLOv8n layout.
 
-% Insert the revised DCQD-YOLO architecture here once the artwork is ready.
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.98\textwidth]{fig3.png}
+\caption{Architecture of DCQD-YOLO. DCC refines the P3 and P4 backbone features. QDU upsamples the top-down features before concatenation (circled C) with the corresponding backbone features. The three heads predict defects at strides 8, 16, and 32.}
+\label{fig:dcc-qdu}
+\end{figure*}
 
 \subsection{Directional Contrast Convolution}
 Fig.~\ref{fig:dcc} shows how DCC extends the context available to a detector along an elongated defect and retains the spatial positions across its width. Let $F\in\mathbb{R}^{C\times H\times W}$ be the output of a C2f block. A bias-free $1\times1$ convolution projects $F$ to eight channels, and an equal split gives four channels per direction. Denote the split feature maps by $Z_{\mathrm{h}}$ and $Z_{\mathrm{v}}$. Average pooling along the trace direction produces
