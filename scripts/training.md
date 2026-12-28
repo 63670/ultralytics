@@ -31,6 +31,11 @@ bash scripts/run_experiment.sh --device 0 --data "$DATA" --seeds 0,6,14 \
 ```bash
 CFG=ultralytics/cfg/models/v8
 
+# QDU-only：保留原生 YOLOv8n 主干，两处上采样使用 QDU
+bash scripts/run_experiment.sh --device 0 --data "$DATA" --seeds 0,6,14 \
+  "$CFG/yolov8n-fabric-qdu.yaml" \
+  jiot-dcc-ablation/qdu-only pretrained=yolov8n.pt
+
 # DCC + QDU
 bash scripts/run_experiment.sh --device 0 --data "$DATA" --seeds 0,6,14 \
   "$CFG/yolov8n-fabric-directional-contrast-qdu.yaml" \
@@ -40,6 +45,7 @@ bash scripts/run_experiment.sh --device 0 --data "$DATA" --seeds 0,6,14 \
 | 变体 | 配置文件（目录为 `ultralytics/cfg/models/v8`） | 实验目录示例 |
 | --- | --- | --- |
 | DCC-only | `yolov8n-fabric-directional-contrast.yaml` | `jiot-dcc-ablation/dcc-only` |
+| QDU-only | `yolov8n-fabric-qdu.yaml` | `jiot-dcc-ablation/qdu-only` |
 | MPU-only | `yolov8n-fabric-cell-detail.yaml` | `jiot-dcc-ablation/mpu-only` |
 | DCC + MPU | `yolov8n-fabric-directional-contrast-cell-detail.yaml` | `jiot-dcc-ablation/dcc-mpu` |
 | DCC + QDU | `yolov8n-fabric-directional-contrast-qdu.yaml` | `jiot-dcc-ablation/dcc-qdu` |
