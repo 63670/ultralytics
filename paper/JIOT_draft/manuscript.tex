@@ -456,6 +456,59 @@ The largest difference for ISA alone occurs on vertical defects, whose AP@50:95 
 
 Comparing the two seed-6 runs, adding MPU to the ISA backbone raises hole AP@50 from 82.2\% to 91.6\% and hole AP@50:95 from 55.2\% to 64.3\%. For vertical defects, AP@50:95 changes from 72.3\% to 71.4\%. The largest gain from adding MPU in this comparison is on holes.
 
+\subsection{Comparison of Backbone Modules and Upsampling Operators}
+We vary one part of YOLOv8n at a time on the self-collected test set. Tables~\ref{tab:backbone-modules} and~\ref{tab:upsampling-operators} report precision, recall, and mAP in percent. Throughput is measured on an RTX 3090 using FP32 inference at batch size one.
+
+\subsubsection{Backbone Feature Enhancement}
+The backbone comparison retains nearest-neighbor upsampling at both pyramid stages. Coordinate attention (CA)~\cite{hou2021coordinate}, CBAM~\cite{woo2018cbam}, ECA~\cite{wang2020ecanet}, and morphology-aware context encoding (MCE) operate after the final bottleneck and before branch concatenation within the P3 and P4 C2f blocks. DCC operates on the full C2f output at the same two scales.
+
+\begin{table*}[!t]
+\caption{Backbone feature enhancement on the self-collected test set.}
+\label{tab:backbone-modules}
+\centering
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+Module & Params (M) & FLOPs (G) & P (\%) & R (\%) & mAP@50 (\%) & mAP@50:95 (\%) & FPS \\
+\midrule
+None (YOLOv8n) & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58.4 & 553 \\
+CA & 3.01 & 8.1 & 100.0 & 90.3 & 93.7 & 62.2 & 525 \\
+CBAM & 3.01 & 8.1 & 95.4 & 93.2 & 94.5 & 63.1 & 453 \\
+ECA & 3.01 & 8.1 & 85.0 & 89.7 & 91.3 & 59.0 & 542 \\
+MCE & 3.01 & 8.1 & 95.0 & 88.1 & 94.1 & 63.8 & 531 \\
+\midrule
+DCC & -- & -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+Among the four previously evaluated modules, CBAM achieves the highest mAP@50 (94.5\%) and recall (93.2\%). MCE achieves 63.8\% mAP@50:95, 0.7 percentage points above CBAM, and processes 78 more frames per second. ECA runs closest to the baseline speed (542 versus 553 FPS) but improves mAP@50:95 by only 0.6 percentage points.
+
+\subsubsection{Upsampling Operators}
+We retain the original YOLOv8n backbone and use the same operator at both top-down transitions, P5 to P4 and P4 to P3. Table~\ref{tab:upsampling-operators} includes nearest-neighbor and bilinear interpolation, CARAFE~\cite{wang2019carafe}, DySample~\cite{liu2023dysample}, and gated interpolation upsampling (GIU).
+
+\begin{table*}[!t]
+\caption{Upsampling operators on the self-collected test set.}
+\label{tab:upsampling-operators}
+\centering
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+Upsampling & Params (M) & FLOPs (G) & P (\%) & R (\%) & mAP@50 (\%) & mAP@50:95 (\%) & FPS \\
+\midrule
+Nearest (YOLOv8n) & 3.01 & 8.1 & 91.0 & 82.5 & 90.5 & 58.4 & 553 \\
+Bilinear & 3.01 & 8.1 & 96.9 & 87.5 & 92.1 & 59.1 & 535 \\
+CARAFE & 3.15 & 8.4 & 95.9 & 90.3 & 96.2 & 64.3 & 377 \\
+DySample & 3.02 & 8.1 & 89.4 & 90.9 & 93.5 & 59.4 & 508 \\
+GIU & 3.01 & 8.1 & 96.9 & 90.9 & 95.4 & 63.3 & 506 \\
+\midrule
+QDU & -- & -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+Replacing nearest-neighbor interpolation with bilinear interpolation raises mAP@50:95 from 58.4\% to 59.1\%. CARAFE reaches 64.3\% at 377 FPS. GIU trails CARAFE by 1.0 percentage point at 506 FPS. DySample achieves a similar throughput of 508 FPS, with 59.4\% mAP@50:95.
+
 \subsection{Qualitative and Error Analysis}
 \label{sec:error-analysis}
 Fig.~\ref{fig:detection-comparison} shows the ISA+MPU reference variant and the competing detectors on the same frames. In test row 2, both YOLOv8n and ISA+MPU detect the crossing horizontal and vertical defects near the right edge. In test row 3, both recover the length of the vertical defect, but the YOLOv8n box includes a wider strip of intact fabric. The ISA+MPU box more closely follows the annotated width. In test row 4, YOLOv8n places two overlapping boxes on one vertical trace, whereas ISA+MPU displays a single box. Rows 5 and 6 show edge openings in training images and illustrate how the appearance of a hole changes with the visible fabric boundary.
