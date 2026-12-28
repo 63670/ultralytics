@@ -4,7 +4,11 @@
 
 本稿采用 `../templates/bare_jrnl_new_sample4.tex` 的 `lettersize,journal` 文档选项，使用本目录的 `IEEEtran.cls` 和 `IEEEtran.bst`。
 
-## 当前 DCC+MPU 结果
+## DCQD-YOLO
+
+DCQD-YOLO 使用 `yolov8n-fabric-directional-contrast-qdu.yaml`，主干 P3、P4 使用 DCC，特征金字塔两处上采样使用 QDU。新结果待填入 [对比实验表](comparison.md)。
+
+## 历史 DCC+MPU 结果
 
 SAMP-YOLO 使用 `ultralytics/cfg/models/v8/yolov8n-fabric-directional-contrast-cell-detail.yaml`。本次结果为自采集测试集 81 张图、91 个实例。GPU COCO 结果使用同一测试划分的基线记录（JMS 稿件提交 `165147987`）。旧 GPU 基线帧率属于较早测速记录，现表单独在正文报告当前模型的 RTX 3090 前向帧率。
 

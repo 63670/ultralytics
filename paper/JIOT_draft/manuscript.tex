@@ -29,7 +29,7 @@
 \maketitle
 
 \begin{abstract}
-Delayed detection of fabric defects in circular knitting can lead to substantial material losses because a persistent needle or yarn fault continues to affect newly formed fabric, increasing the amount that may need to be downgraded or discarded. To enable inspection during fabric formation, we develop an on-machine vision system that integrates machine-motion sensing, illuminated image acquisition, Ethernet image transfer, and edge processing. We introduce directional contrast convolution (DCC) and quadrant difference upsampling (QDU) for detecting elongated defects and holes. DCC compares horizontal and vertical traces with the fabric on either side. QDU uses differences between adjacent coarse features to assign distinct responses to the four positions of each upsampled region. We evaluate detection on self-collected circular knitting images and BDFD9 v3 and measure inference throughput on the RK3588.
+Delayed detection of fabric defects in circular knitting can lead to substantial material losses because a persistent needle or yarn fault continues to affect newly formed fabric, increasing the amount that may need to be downgraded or discarded. To enable inspection during fabric formation, we develop an on-machine vision system that integrates machine-motion sensing, illuminated image acquisition, Ethernet image transfer, and edge processing. We propose DCQD-YOLO, a YOLOv8n detector that combines directional contrast convolution (DCC) and quadrant difference upsampling (QDU) to localize elongated defects and holes. DCC compares horizontal and vertical traces with the fabric on either side. QDU uses differences between adjacent coarse features to assign distinct responses to the four positions of each upsampled region. We evaluate detection on self-collected circular knitting images and BDFD9 v3 and measure inference throughput on the RK3588.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -45,12 +45,12 @@ Real-time online inspection imposes stringent latency requirements, as any delay
 
 Horizontal and vertical defects can extend across a substantial part of a frame while occupying only a few rows or columns of knitted loops. A detector that responds to isolated portions of a trace can place multiple boxes along the same defect. Estimating its full extent requires evidence along the trace and features that distinguish it from the adjacent fabric. Precise localization also depends on responses across the narrow dimension of a trace and around hole boundaries. Nearest-neighbor upsampling assigns identical values to neighboring positions within each coarse region of the feature pyramid.
 
-We propose a YOLOv8n detector with directional contrast convolution (DCC) in the backbone and quadrant difference upsampling (QDU) in the feature pyramid. DCC pools along each trace while retaining the original sampling density across its width. A dilated filter then compares the central strip with the surrounding fabric. QDU addresses a complementary problem. When a coarse position straddles a defect boundary, its four descendants may lie on different sides of that boundary. QDU adjusts each descendant using the two axial neighbors and the diagonal neighbor in its direction. The detector then combines these responses with the higher-resolution backbone features.
+We propose DCQD-YOLO, a YOLOv8n detector with directional contrast convolution (DCC) in the backbone and quadrant difference upsampling (QDU) in the feature pyramid. DCC pools along each trace while retaining the original sampling density across its width. A dilated filter then compares the central strip with the surrounding fabric. QDU addresses a complementary problem. When a coarse position straddles a defect boundary, its four descendants may lie on different sides of that boundary. QDU adjusts each descendant using the two axial neighbors and the diagonal neighbor in its direction. The detector then combines these responses with the higher-resolution backbone features.
 
 The main contributions of this paper are as follows:
 \begin{itemize}
 \item We develop an on-machine vision inspection system for circular knitting. The system integrates motion-triggered imaging with LED illumination, Ethernet image transfer to an RK3588 edge processor, local machine control, and remote defect-event reporting for operator review.
-\item We introduce DCC and QDU into YOLOv8n. DCC compares elongated traces with adjacent strips at two backbone scales. QDU learns two coefficients per channel to distinguish the four output positions during upsampling.
+\item We propose DCQD-YOLO by integrating DCC and QDU into YOLOv8n. DCC compares elongated traces with adjacent strips at two backbone scales. QDU learns two coefficients per channel to distinguish the four output positions during upsampling.
 \item We evaluate localization on self-collected images and BDFD9 v3 and examine the computational cost of inference on the RK3588.
 \end{itemize}
 
@@ -103,14 +103,14 @@ Fig.~\ref{fig:hardware} illustrates the physical integration of the proposed sys
 \label{fig:hardware}
 \end{figure*}
 
-\section{Defect Detection With DCC and QDU}
+\section{DCQD-YOLO for Fabric Defect Detection}
 \label{sec:method}
 \subsection{Defect Morphology and Network Architecture}
 Horizontal defects extend along a course, sometimes across much of the field of view. Vertical defects range from short segments near the image edge to traces that span nearly the full frame. Localizing either type requires connecting evidence along the trace and resolving its narrow transverse boundaries. Holes can lie inside the imaged fabric or extend to the edge of the field of view.
 
 The annotations quantify this distinction. Across all 468 boxes, the median long-to-short side ratio is 5.65 for horizontal defects, 8.82 for vertical defects, and 1.42 for holes. The corresponding median short sides are 30.5, 30.6, and 27.8 pixels on the $640\times640$ images. Thus the two line classes have similar median widths despite their different elongation. Box overlap is sensitive to errors across that width. For example, shifting an otherwise exact 30-pixel-wide box by three pixels across its short axis reduces intersection over union to $27/33$, or approximately 0.82, even when the long-axis extent is recovered exactly.
 
-Fig.~\ref{fig:dcc-qdu} shows the feature paths of YOLOv8n~\cite{ultralytics2023}. At P3 and P4, DCC adds a residual correction to the C2f output. Both the next backbone stage and the lateral connection receive the corrected feature. In the top-down path, QDU upsamples the P5 output of spatial pyramid pooling (SPPF) to P4. After concatenation with the P4 backbone feature and fusion by C2f, a second QDU upsamples the fused feature to P3. The bottom-up path and the three detection heads retain the YOLOv8n layout.
+Fig.~\ref{fig:dcc-qdu} shows how DCQD-YOLO modifies the feature paths of YOLOv8n~\cite{ultralytics2023}. At P3 and P4, DCC adds a residual correction to the C2f output. Both the next backbone stage and the lateral connection receive the corrected feature. In the top-down path, QDU upsamples the P5 output of spatial pyramid pooling (SPPF) to P4. After concatenation with the P4 backbone feature and fusion by C2f, a second QDU upsamples the fused feature to P3. The bottom-up path and the three detection heads retain the YOLOv8n layout.
 
 \begin{figure*}[!t]
 \centering
@@ -464,7 +464,7 @@ Two additional test images illustrate residual errors of the ISA+MPU variant. At
 
 \section{Conclusion}
 \label{sec:conclusion}
-Elongated defects in circular knitting require a detector to follow a trace along its length and localize its narrow boundaries. The on-machine system captures illuminated fabric images during knitting and processes them locally. DCC compares a central strip with its flanks at P3 and P4. QDU uses differences between neighboring coarse responses to distinguish the four output positions before lateral fusion. At initialization, the DCC residual is zero and QDU reproduces nearest-neighbor upsampling.
+Elongated defects in circular knitting require a detector to follow a trace along its length and localize its narrow boundaries. The on-machine system captures illuminated fabric images during knitting and processes them locally. In DCQD-YOLO, DCC compares a central strip with its flanks at P3 and P4. QDU uses differences between neighboring coarse responses to distinguish the four output positions before lateral fusion. At initialization, the DCC residual is zero and QDU reproduces nearest-neighbor upsampling.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
