@@ -120,15 +120,27 @@ As shown in Fig.~\ref{fig:dcc-qdu}, DCQD-YOLO builds on YOLOv8n~\cite{ultralytic
 \end{figure*}
 
 \subsection{Directional Contrast Convolution}
-Fig.~\ref{fig:dcc} shows how DCC extends the context available to a detector along an elongated defect and retains the spatial positions across its width. Let $F\in\mathbb{R}^{C\times H\times W}$ be the output of a C2f block. A bias-free $1\times1$ convolution projects $F$ to eight channels, and an equal split gives four channels per direction. Denote the split feature maps by $Z_{\mathrm{h}}$ and $Z_{\mathrm{v}}$. Average pooling along the trace direction produces
+A long defect can produce several local responses along the same row or column. If the detector treats these responses as separate objects, it may predict several short boxes for a single trace. The repeated loops of intact fabric also produce aligned responses. To distinguish an elongated defect from this background, directional contrast convolution (DCC) measures how consistently a strip differs from the fabric on either side over an extended distance. It pools along the trace while keeping adjacent strips separate so that the detector can still locate the trace across its width.
+
+As shown in Fig.~\ref{fig:dcc}, a bias-free $1\times1$ convolution projects the C2f output $F\in\mathbb{R}^{C\times H\times W}$ to eight channels. We split the projection into two four-channel tensors, $Z_{\mathrm{h}}$ and $Z_{\mathrm{v}}$. The horizontal branch averages consecutive positions within each row, whereas the vertical branch averages consecutive positions within each column:
 \begin{align}
 B_{\mathrm{h}} &= \operatorname{AvgPool}_{1\times s}(Z_{\mathrm{h}}),\notag\\
 B_{\mathrm{v}} &= \operatorname{AvgPool}_{s\times1}(Z_{\mathrm{v}}),
 \label{eq:dcc-pooling}
 \end{align}
-\noindent with strides $(1,s)$ and $(s,1)$, respectively. We use $s=4$ at P3 and $s=2$ at P4. For a $640\times640$ input, the horizontal grids have shapes $80\times20$ and $40\times20$, and the vertical grids have shapes $20\times80$ and $20\times40$. Each pooled site spans 32 input pixels along the corresponding trace direction.
+\noindent where the pooling strides are $(1,s)$ and $(s,1)$, respectively. The horizontal branch retains all $H$ rows and the vertical branch retains all $W$ columns. We choose $s=4$ at P3 and $s=2$ at P4. Since the backbone strides are 8 and 16 pixels, both branches advance by 32 input pixels along the trace at either scale. Across the trace, the spacing remains 8 pixels at P3 and 16 pixels at P4.
 
-A single depthwise convolution per branch aggregates the center strip and both flanks. The horizontal branch uses a $3\times7$ kernel with dilation $(1,2)$, and the vertical branch uses a $7\times3$ kernel with dilation $(2,1)$. Both convolutions preserve their grid dimensions through padding. The seven long-axis taps span 13 pooled positions, corresponding to a nominal field of 416 input pixels along the trace. In the horizontal kernel, the center row is initialized to $1/7$ and the upper and lower rows to $-1/14$. The vertical kernel uses the transpose of this pattern. This initialization compares the mean response on the center strip with the mean response on the adjacent strips. The weights are learned during training.
+A depthwise convolution then compares three parallel strips in each channel. The horizontal branch uses a $3\times7$ kernel with dilation $(1,2)$ and padding $(1,6)$. Its seven taps along each row span 13 pooled positions, or 416 input pixels along the trace. The vertical branch transposes the sampling pattern using a $7\times3$ kernel with dilation $(2,1)$ and padding $(6,1)$.
+
+To make the contrast operation explicit, let $\mu_{i,j}$ denote the average of the seven sampled responses in row $i$ around pooled column $j$ for one horizontal channel. We initialize the center row of the filter to $1/7$ and the two outer rows to $-1/14$. The initial horizontal response is therefore
+\begin{equation}
+\begin{aligned}
+\mu_{i,j}&=\frac{1}{7}\sum_{k=-3}^{3}B_{\mathrm{h}}(i,j+2k),\\
+A_{\mathrm{h}}^{(0)}(i,j)&=\mu_{i,j}-\frac{\mu_{i-1,j}+\mu_{i+1,j}}{2}.
+\end{aligned}
+\label{eq:dcc-contrast}
+\end{equation}
+A response common to all three strips cancels in~\eqref{eq:dcc-contrast}. A stronger or weaker center strip produces a signed response that reflects its contrast with both flanks. The vertical branch applies the same comparison to adjacent columns. During training, the filter coefficients can adapt independently to the fabric texture.
 
 Let $A_{\mathrm{h}}$ and $A_{\mathrm{v}}$ denote the outputs of the two convolutions, and let $\mathcal{U}$ resize them to $(H,W)$ by nearest-neighbor interpolation. The block output is
 \begin{equation}
@@ -136,7 +148,7 @@ F_{\mathrm{out}}=F+\operatorname{Conv}_{1\times1}
 \!\left([\mathcal{U}(A_{\mathrm{h}}),\,\mathcal{U}(A_{\mathrm{v}})]\right),
 \label{eq:dcc-output}
 \end{equation}
-\noindent where brackets denote channel concatenation. The output projection is initialized to zero, giving $F_{\mathrm{out}}=F$ at initialization and retaining the pretrained C2f response. Each block adds $16C+168$ weights. Together, the P3 and P4 blocks add 3,408 weights.
+\noindent where brackets denote channel concatenation. The output projection mixes the two directional responses into $C$ channels. The residual path carries the original feature at full resolution, so pooling along a trace only affects the correction. Initializing the output projection to zero gives $F_{\mathrm{out}}=F$ and preserves the pretrained C2f response at the start of training. Each block adds $16C+168$ weights, for a total of 3,408 at P3 and P4.
 
 \begin{figure*}[!t]
 \centering
@@ -146,7 +158,9 @@ F_{\mathrm{out}}=F+\operatorname{Conv}_{1\times1}
 \end{figure*}
 
 \subsection{Quadrant Difference Upsampling}
-Nearest-neighbor upsampling copies a coarse response to all four positions in a $2\times2$ block. QDU selects neighboring responses according to the quadrant of each output position. Fig.~\ref{fig:qdu} shows how the channel weights determine the convolution kernel and how the input feature map is upsampled.
+The top-down path transfers coarse features to the finer grid used for localization. Near a narrow trace or the rim of a hole, the four positions covered by one coarse response can straddle a defect boundary. Nearest-neighbor upsampling assigns the same value to all four positions, leaving the subsequent fusion block to recover the boundary from the lateral features. Quadrant difference upsampling (QDU) uses changes in the coarse feature map to distinguish these positions before fusion.
+
+Fig.~\ref{fig:qdu} shows the two inputs to the depthwise transposed convolution. One path constructs a kernel for each channel from two learned coefficients. The other extends the coarse feature map by replicating its border values. The kernel assigns each output position a different set of neighbors according to its location within the $2\times2$ block.
 
 \begin{figure*}[!t]
 \centering
@@ -155,7 +169,7 @@ Nearest-neighbor upsampling copies a coarse response to all four positions in a 
 \label{fig:qdu}
 \end{figure*}
 
-For one channel, let $x=X_{i,j}$ be a coarse response. For $u,v\in\{0,1\}$, define $p=2u-1$ and $q=2v-1$. The output at offset $(u,v)$ is
+Let $X\in\mathbb{R}^{C\times H\times W}$ denote the coarse input. Within one channel, let $x=X_{i,j}$. The row offset $u\in\{0,1\}$ selects the upper or lower half of the output block, and the column offset $v\in\{0,1\}$ selects its left or right half. The signs $p=2u-1$ and $q=2v-1$ specify the directions in which to read the neighboring row and column. QDU computes
 \begin{equation}
 \begin{aligned}
 Y_{2i+u,2j+v}={}&x+a(X_{i+p,j}-x)\\
@@ -163,7 +177,7 @@ Y_{2i+u,2j+v}={}&x+a(X_{i+p,j}-x)\\
 \end{aligned}
 \label{eq:qdu}
 \end{equation}
-Here $a$ weights both axial differences and $b$ weights the diagonal difference.
+The coefficient $a$ controls the two axial differences and $b$ controls the diagonal difference. Both coefficients are shared across spatial locations within a channel. For a given output row, the left and right positions share the same vertical neighbor but use opposite horizontal and diagonal neighbors. Their responses can therefore differ across a vertical boundary. The same relation holds across a horizontal boundary when the output column is fixed. Along a curved hole boundary, the diagonal neighbor can differ from the center even when both axial responses are similar to it. The coefficient $b$ lets the channel respond to this difference independently of the axial terms. Where the neighboring responses are equal to $x$, all three differences vanish and the four outputs retain the coarse response.
 
 Collecting the coefficients of $x$ in~\eqref{eq:qdu} gives $c=1-2a-b$. A depthwise transposed convolution implements all four offsets with the kernel
 \begin{equation}
@@ -175,9 +189,9 @@ b&a&a&b
 \end{bmatrix}.
 \label{eq:qdu-kernel}
 \end{equation}
-We replicate one coarse pixel along each border, apply the transposed convolution with stride two and padding one, and crop two output pixels from each side. The resulting tensor has dimensions $C\times 2H\times 2W$. Replication keeps constant features unchanged at the image boundary because $c+2a+b=1$. In regions with varying responses, the four outputs can have a different mean from $x$.
+With $c+2a+b=1$, each output preserves a spatially constant input for any learned values of $a$ and $b$. Border replication extends this property to the outermost quadrants. We pad the input by one pixel on each side and apply the transposed convolution with stride two and padding one. Cropping two pixels from each output edge restores the target dimensions $C\times 2H\times 2W$ before concatenation with the lateral feature.
 
-Each channel starts with $a=b=0$, so QDU initially reproduces nearest-neighbor upsampling. The two stages process 256 and 128 channels, respectively, adding $2(256+128)=768$ trainable parameters. Together with DCC, the two modifications add 4,176 parameters to YOLOv8n.
+We initialize $a=b=0$ in every channel. All four quadrants thus start with the nearest-neighbor response of YOLOv8n. Training adjusts the contribution of the axial and diagonal differences independently in each channel. The two stages process 256 and 128 channels, respectively, adding $2(256+128)=768$ trainable parameters. Together with DCC, the two modifications add 4,176 parameters to YOLOv8n.
 
 
 
