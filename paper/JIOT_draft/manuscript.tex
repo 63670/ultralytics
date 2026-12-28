@@ -280,7 +280,7 @@ YOLOv10n~\cite{wang2024yolov10} & \underline{2.27} & 6.6 & 79.6 & 83.5 & 88.0 & 
 YOLO11n~\cite{ultralytics2023} & 2.58 & \underline{6.4} & 91.2 & 89.7 & 93.4 & 60.9 & 464 \\
 YOLO12n~\cite{tian2025yolov12} & 2.56 & 7.3 & \underline{94.9} & 78.5 & 90.0 & 57.1 & 306 \\
 YOLO26n~\cite{ultralytics2023} & 2.38 & \textbf{5.3} & 67.8 & 84.1 & 79.1 & 51.4 & 422 \\
-RT-DETRv2-R18vd~\cite{zhao2024rtdetr} & 21.86 & 60.2 & 94.3 & 93.2 & 95.2 & \textbf{67.7} & 147 \\
+RT-DETR-R18~\cite{zhao2024rtdetr} & 21.86 & 60.2 & 94.3 & 93.2 & 95.2 & \textbf{67.7} & 147 \\
 DETR-R50~\cite{carion2020detr} & 41.53 & 77.3 & \underline{96.4} & 91.6 & \underline{96.4} & 53.6 & 101 \\
 Deformable DETR-R50~\cite{zhu2021deformable} & 40.07 & 158.6 & 91.5 & \underline{95.5} & \textbf{96.8} & 64.3 & 49 \\
 Faster R-CNN-R50~\cite{ren2015faster} & 41.33 & 181.4 & 94.6 & \textbf{97.7} & 96.1 & \underline{64.8} & 66 \\
@@ -319,13 +319,13 @@ Here $P_c(r;t)$ is the interpolated precision at recall $r$, and $C$ is the numb
 \label{sec:comparison}
 Table~\ref{tab:comparison} reports detection accuracy and computational cost on the 81 test images. Among the YOLO baselines, YOLO11n achieves the highest mAP@50 and mAP@50:95, exceeding YOLOv8n by 2.9 and 2.5 percentage points, respectively. Its recall increases from 82.5\% to 89.7\%, while precision changes by only 0.2 percentage points.
 
-Deformable DETR-R50 achieves the highest mAP@50 among the evaluated baselines (96.8\%). RT-DETRv2-R18vd reaches 95.2\% mAP@50 and 67.7\% mAP@50:95. Its advantage over Deformable DETR-R50 in mAP@50:95 is 3.4 percentage points, with 21.86 million parameters compared with 40.07 million.
+Deformable DETR-R50 achieves the highest mAP@50 among the evaluated baselines (96.8\%). RT-DETR-R18 reaches 95.2\% mAP@50 and 67.7\% mAP@50:95. Its advantage over Deformable DETR-R50 in mAP@50:95 is 3.4 percentage points, with 21.86 million parameters compared with 40.07 million.
 
 \subsection{Results on BDFD9\_v3}
 \label{sec:bdfd-overall}
-Table~\ref{tab:bdfd-overall} reports overall accuracy across the nine classes. YOLO26n leads the YOLO baselines at 45.82\% mAP@50:95. RT-DETRv2-R18vd achieves 48.27\%, a gain of 2.45 percentage points over YOLO26n. Deformable DETR-R50 achieves the highest baseline mAP@50 (89.50\%) and recall (91.66\%).
+Table~\ref{tab:bdfd-overall} reports overall accuracy across the nine classes. YOLO26n leads the YOLO baselines at 45.82\% mAP@50:95. RT-DETR-R18 achieves 48.27\%, a gain of 2.45 percentage points over YOLO26n. Deformable DETR-R50 achieves the highest baseline mAP@50 (89.50\%) and recall (91.66\%).
 
-Table~\ref{tab:bdfd-class} shows how localization varies across classes. YOLOv8n obtains 66.57\% AP@50:95 on oil spots and 31.34\% on vertical line marks. RT-DETRv2-R18vd reaches 90.16\% on oil spots and 68.31\% on horizontal line marks, whereas Deformable DETR-R50 records the highest AP@50:95 on setup defects (65.19\%).
+Table~\ref{tab:bdfd-class} shows how localization varies across classes. YOLOv8n obtains 66.57\% AP@50:95 on oil spots and 31.34\% on vertical line marks. RT-DETR-R18 reaches 90.16\% on oil spots and 68.31\% on horizontal line marks, whereas Deformable DETR-R50 records the highest AP@50:95 on setup defects (65.19\%).
 
 \begin{table*}[!t]
 \caption{Overall detector results on BDFD9\_v3. Bold marks the best value in each metric column.}
@@ -343,7 +343,7 @@ YOLOv10n & 82.23 & 76.34 & 82.47 & 42.97 \\
 YOLO11n & \textbf{92.59} & 81.61 & 85.86 & 44.83 \\
 YOLO12n & 81.72 & 81.70 & 83.85 & 43.50 \\
 YOLO26n & 90.44 & 78.47 & 86.39 & 45.82 \\
-RT-DETRv2-R18vd & 88.21 & 86.33 & 87.86 & \textbf{48.27} \\
+RT-DETR-R18 & 88.21 & 86.33 & 87.86 & \textbf{48.27} \\
 DETR-R50 & 91.43 & 90.56 & 89.13 & 45.28 \\
 Deformable DETR-R50 & 90.65 & \textbf{91.66} & \textbf{89.50} & 46.36 \\
 Faster R-CNN-R50 & 89.79 & 86.68 & 88.59 & 40.20 \\
@@ -373,7 +373,7 @@ YOLO26n$^{\dagger}$ & 49.83 & 31.68 & 49.75 & 27.03 & 79.14 & 61.29 & 46.35 & 33
 DETR-R50$^{\dagger}$ & 55.31 & 21.93 & 53.77 & 24.68 & 89.98 & 55.89 & \textbf{52.28} & 32.76 & 17.10 \\
 Deformable DETR-R50 & 54.23 & 29.79 & 58.49 & 22.00 & 88.29 & \textbf{65.19} & 48.82 & 24.26 & 26.18 \\
 Faster R-CNN-R50 & 47.67 & 31.48 & 35.29 & 18.83 & 73.27 & 57.26 & 40.87 & 28.47 & 28.62 \\
-RT-DETRv2-R18vd & 48.73 & \textbf{33.48} & \textbf{68.31} & 18.34 & \textbf{90.16} & 59.87 & 40.77 & 33.68 & \textbf{41.06} \\
+RT-DETR-R18 & 48.73 & \textbf{33.48} & \textbf{68.31} & 18.34 & \textbf{90.16} & 59.87 & 40.77 & 33.68 & \textbf{41.06} \\
 YOLOv8n (baseline) & 56.90 & 30.99 & 39.05 & \textbf{28.30} & 66.57 & 65.13 & 49.73 & 31.34 & 31.22 \\
 \midrule
 DCQD-YOLO (ours) & -- & -- & -- & -- & -- & -- & -- & -- & -- \\
