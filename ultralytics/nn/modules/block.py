@@ -60,6 +60,7 @@ __all__ = (
     "ContentAwareUpsample",
     "ContentAwareUpsampleLite",
     "GatedInterpolationUpsample",
+    "BoundaryGuidedUpsample",
     "LateralGuidedUpsample",
     "MorphologyAdaptiveUpsample",
     "CellDetailUpsample",
@@ -1256,6 +1257,23 @@ class GatedInterpolationUpsample(nn.Module):
         linear = F.interpolate(x, scale_factor=self.scale_factor, mode="bilinear", align_corners=False)
         gate = F.interpolate(self.gate(self.gate_conv(x)), scale_factor=self.scale_factor, mode="nearest")
         return nearest + gate * (linear - nearest)
+
+
+class BoundaryGuidedUpsample(nn.Module):
+    """Modulate a 2x nearest-neighbor feature using local contrast from its finer lateral feature."""
+
+    def __init__(self, c1: int, lateral_channels: int):
+        super().__init__()
+        self.score = nn.Conv2d(lateral_channels, 1, 1, bias=False)
+        nn.init.zeros_(self.score.weight)
+
+    def forward(self, features: list[torch.Tensor]) -> torch.Tensor:
+        """Share one spatial gain across all coarse channels and preserve constant guidance at the borders."""
+        coarse, lateral = features
+        score = self.score(lateral)
+        local_mean = F.avg_pool2d(score, 3, stride=1, padding=1, count_include_pad=False)
+        gain = 1 + (score - local_mean).tanh()
+        return F.interpolate(coarse, scale_factor=2, mode="nearest") * gain
 
 
 class LateralGuidedUpsample(nn.Module):

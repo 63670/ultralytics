@@ -36,6 +36,11 @@ bash scripts/run_experiment.sh --device 0 --data "$DATA" --seeds 0,6,14 \
   "$CFG/yolov8n-fabric-qdu.yaml" \
   jiot-dcc-ablation/qdu-only pretrained=yolov8n.pt
 
+# DCC + BGU
+bash scripts/run_experiment.sh --device 0 --data "$DATA" --seeds 0,6,14 \
+  "$CFG/yolov8n-fabric-directional-contrast-bgu.yaml" \
+  jiot-dcc-ablation/dcc-bgu pretrained=yolov8n.pt
+
 # DCC + QDU
 bash scripts/run_experiment.sh --device 0 --data "$DATA" --seeds 0,6,14 \
   "$CFG/yolov8n-fabric-directional-contrast-qdu.yaml" \
@@ -48,6 +53,7 @@ bash scripts/run_experiment.sh --device 0 --data "$DATA" --seeds 0,6,14 \
 | QDU-only | `yolov8n-fabric-qdu.yaml` | `jiot-dcc-ablation/qdu-only` |
 | MPU-only | `yolov8n-fabric-cell-detail.yaml` | `jiot-dcc-ablation/mpu-only` |
 | DCC + MPU | `yolov8n-fabric-directional-contrast-cell-detail.yaml` | `jiot-dcc-ablation/dcc-mpu` |
+| DCC + BGU | `yolov8n-fabric-directional-contrast-bgu.yaml` | `jiot-dcc-ablation/dcc-bgu` |
 | DCC + QDU | `yolov8n-fabric-directional-contrast-qdu.yaml` | `jiot-dcc-ablation/dcc-qdu` |
 | ISA + MPU | `yolov8n-fabric-ribbon-cell-detail.yaml` | `jiot-ribbon-attention/cell-detail-upsample` |
 | MCGI-YOLO | `yolov8n-fabric-axis-interp.yaml` | `mcgi/full` |
